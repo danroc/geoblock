@@ -2,7 +2,7 @@ module github.com/danroc/geoblock
 
 go 1.26.0
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 require (
 	github.com/go-playground/validator/v10 v10.30.6
