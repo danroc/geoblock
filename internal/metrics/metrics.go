@@ -230,12 +230,15 @@ func NewCollector() *PrometheusCollector {
 	return c
 }
 
+// recordOutcome records the request counters for the given status and duration.
+func (c *PrometheusCollector) recordOutcome(status Status, duration time.Duration) {
+	c.requestsTotal.WithLabelValues(status.String()).Inc()
+	c.requestDuration.WithLabelValues(status.String()).Observe(duration.Seconds())
+}
+
 // RecordRequest records comprehensive metrics for a request.
 func (c *PrometheusCollector) RecordRequest(r RequestRecord) {
-	c.requestsTotal.WithLabelValues(r.Status.String()).Inc()
-	c.requestDuration.WithLabelValues(r.Status.String()).Observe(
-		r.Duration.Seconds(),
-	)
+	c.recordOutcome(r.Status, r.Duration)
 
 	if r.Country != "" {
 		c.requestsByCountry.WithLabelValues(r.Country).Inc()
@@ -255,10 +258,7 @@ func (c *PrometheusCollector) RecordRequest(r RequestRecord) {
 
 // RecordInvalidRequest records metrics for an invalid request.
 func (c *PrometheusCollector) RecordInvalidRequest(duration time.Duration) {
-	c.requestsTotal.WithLabelValues(StatusInvalid.String()).Inc()
-	c.requestDuration.WithLabelValues(StatusInvalid.String()).Observe(
-		duration.Seconds(),
-	)
+	c.recordOutcome(StatusInvalid, duration)
 }
 
 // RecordConfigReload records a config reload attempt.
