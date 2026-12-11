@@ -122,8 +122,9 @@ func (r AuthorizationResult) Allowed() bool {
 func (e *Engine) Authorize(query *Query) AuthorizationResult {
 	// Loop through all rules and apply the first matching rule.
 	cfg := e.config.Load()
-	for i, rule := range cfg.Rules {
-		if ruleApplies(&rule, query) {
+	for i := range cfg.Rules {
+		rule := &cfg.Rules[i]
+		if ruleApplies(rule, query) {
 			return AuthorizationResult{
 				RuleIndex: RuleIndex(i),
 				Action:    rule.Policy,
