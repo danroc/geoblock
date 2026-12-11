@@ -54,22 +54,31 @@ type DBUpdateCollector interface {
 	RecordDBUpdate(entries map[DBSource]uint64, duration time.Duration)
 }
 
-// Database type constants for metrics.
+// DBSource identifies one of the IP databases loaded by the resolver.
+type DBSource uint8
+
+// Database sources loaded by the resolver.
 const (
-	DBTypeCountry = "country"
-	DBTypeASN     = "asn"
+	DBCountryIPv4 DBSource = iota
+	DBCountryIPv6
+	DBASNIPv4
+	DBASNIPv6
 )
 
-// IP version constants for metrics.
-const (
-	IPVersion4 = "4"
-	IPVersion6 = "6"
-)
-
-// DBSource identifies a database entry by type and IP version.
-type DBSource struct {
-	DBType    string
-	IPVersion string
+// Labels returns the database and IP-version metric label values.
+func (s DBSource) Labels() (database, ipVersion string) {
+	switch s {
+	case DBCountryIPv4:
+		return "country", "4"
+	case DBCountryIPv6:
+		return "country", "6"
+	case DBASNIPv4:
+		return "asn", "4"
+	case DBASNIPv6:
+		return "asn", "6"
+	default:
+		return "unknown", "unknown"
+	}
 }
 
 // DBSourceSpec defines a database source with its URL and parser.
@@ -79,31 +88,33 @@ type DBSourceSpec struct {
 	Parser ParserFunc
 }
 
-// defaultSources defines all database sources to fetch during updates.
-var defaultSources = []DBSourceSpec{
-	// Country databases
-	{
-		Source: DBSource{DBTypeCountry, IPVersion4},
-		URL:    CountryIPv4URL,
-		Parser: ParseCountryRecord,
-	},
-	{
-		Source: DBSource{DBTypeCountry, IPVersion6},
-		URL:    CountryIPv6URL,
-		Parser: ParseCountryRecord,
-	},
+// defaultSources returns the database sources to fetch during updates.
+func defaultSources() []DBSourceSpec {
+	return []DBSourceSpec{
+		// Country databases
+		{
+			Source: DBCountryIPv4,
+			URL:    CountryIPv4URL,
+			Parser: ParseCountryRecord,
+		},
+		{
+			Source: DBCountryIPv6,
+			URL:    CountryIPv6URL,
+			Parser: ParseCountryRecord,
+		},
 
-	// ASN databases
-	{
-		Source: DBSource{DBTypeASN, IPVersion4},
-		URL:    ASNIPv4URL,
-		Parser: ParseASNRecord,
-	},
-	{
-		Source: DBSource{DBTypeASN, IPVersion6},
-		URL:    ASNIPv6URL,
-		Parser: ParseASNRecord,
-	},
+		// ASN databases
+		{
+			Source: DBASNIPv4,
+			URL:    ASNIPv4URL,
+			Parser: ParseASNRecord,
+		},
+		{
+			Source: DBASNIPv6,
+			URL:    ASNIPv6URL,
+			Parser: ParseASNRecord,
+		},
+	}
 }
 
 // Resolver is an IP resolver that returns information about an IP address.
@@ -140,7 +151,7 @@ func (r *Resolver) Update(ctx context.Context) error {
 
 	var errs []error
 	entries := make(map[DBSource]uint64)
-	for _, src := range defaultSources {
+	for _, src := range defaultSources() {
 		count, err := loader.Load(ctx, db, src)
 		if err != nil {
 			errs = append(errs, err)

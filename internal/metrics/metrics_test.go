@@ -449,10 +449,10 @@ func TestRecordDBUpdate(t *testing.T) {
 	c := NewCollector()
 
 	entries := map[ipinfo.DBSource]uint64{
-		{DBType: ipinfo.DBTypeCountry, IPVersion: ipinfo.IPVersion4}: 1000,
-		{DBType: ipinfo.DBTypeCountry, IPVersion: ipinfo.IPVersion6}: 800,
-		{DBType: ipinfo.DBTypeASN, IPVersion: ipinfo.IPVersion4}:     500,
-		{DBType: ipinfo.DBTypeASN, IPVersion: ipinfo.IPVersion6}:     400,
+		ipinfo.DBCountryIPv4: 1000,
+		ipinfo.DBCountryIPv6: 800,
+		ipinfo.DBASNIPv4:     500,
+		ipinfo.DBASNIPv6:     400,
 	}
 	duration := 2 * time.Second
 

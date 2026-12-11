@@ -279,7 +279,8 @@ func (c *PrometheusCollector) RecordDBUpdate(
 	duration time.Duration,
 ) {
 	for key, count := range entries {
-		c.dbEntries.WithLabelValues(key.DBType, key.IPVersion).Set(float64(count))
+		database, ipVersion := key.Labels()
+		c.dbEntries.WithLabelValues(database, ipVersion).Set(float64(count))
 	}
 
 	c.dbLastUpdate.Set(float64(time.Now().Unix()))

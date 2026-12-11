@@ -66,6 +66,33 @@ func newDummyFetcher() ipinfo.Fetcher {
 	}
 }
 
+func TestDBSource_Labels(t *testing.T) {
+	tests := []struct {
+		name      string
+		source    ipinfo.DBSource
+		database  string
+		ipVersion string
+	}{
+		{"country IPv4", ipinfo.DBCountryIPv4, "country", "4"},
+		{"country IPv6", ipinfo.DBCountryIPv6, "country", "6"},
+		{"ASN IPv4", ipinfo.DBASNIPv4, "asn", "4"},
+		{"ASN IPv6", ipinfo.DBASNIPv6, "asn", "6"},
+		{"unknown", ipinfo.DBSource(255), "unknown", "unknown"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			database, ipVersion := tt.source.Labels()
+			if database != tt.database {
+				t.Errorf("database = %q, want %q", database, tt.database)
+			}
+			if ipVersion != tt.ipVersion {
+				t.Errorf("ipVersion = %q, want %q", ipVersion, tt.ipVersion)
+			}
+		})
+	}
+}
+
 func TestUpdate_Error(t *testing.T) {
 	r := ipinfo.NewResolver(
 		nopDBUpdateCollector{},

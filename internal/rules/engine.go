@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 
 	"github.com/danroc/geoblock/internal/config"
-	"github.com/danroc/geoblock/internal/utils/glob"
+	"github.com/danroc/geoblock/internal/glob"
 )
 
 // RuleIndex identifies the access control rule that decided a request, or the
