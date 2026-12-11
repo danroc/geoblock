@@ -91,6 +91,23 @@ func logEvent(isAllowed bool) *zerolog.Event {
 	return log.Warn()
 }
 
+// rejectInvalidRequest logs an invalid request, responds with 400, and records it.
+func rejectInvalidRequest(
+	w http.ResponseWriter,
+	collector metrics.RequestCollector,
+	start time.Time,
+	domain, method, origin, reason string,
+) {
+	log.Error().
+		Str(fieldRequestDomain, domain).
+		Str(fieldRequestMethod, method).
+		Str(fieldRequestStatus, metrics.StatusInvalid.String()).
+		Str(fieldSourceIP, origin).
+		Msg(reason)
+	w.WriteHeader(http.StatusBadRequest)
+	collector.RecordInvalidRequest(time.Since(start))
+}
+
 // handleForwardAuth checks if the request is authorized to access the requested
 // resource. It uses the reverse proxy headers to determine the source IP and requested
 // domain.
@@ -112,14 +129,10 @@ func handleForwardAuth(
 	// Block the request if one or more of the required headers are missing. It probably
 	// means that the request didn't come from the reverse proxy.
 	if origin == "" || domain == "" || method == "" {
-		log.Error().
-			Str(fieldRequestDomain, domain).
-			Str(fieldRequestMethod, method).
-			Str(fieldRequestStatus, metrics.StatusInvalid.String()).
-			Str(fieldSourceIP, origin).
-			Msg("Missing required headers")
-		w.WriteHeader(http.StatusBadRequest)
-		collector.RecordInvalidRequest(time.Since(start))
+		rejectInvalidRequest(
+			w, collector, start, domain, method, origin,
+			"Missing required headers",
+		)
 		return
 	}
 
@@ -127,14 +140,10 @@ func handleForwardAuth(
 	// invalid, we deny the request regardless of the default policy.
 	sourceIP, err := netip.ParseAddr(origin)
 	if err != nil {
-		log.Error().
-			Str(fieldRequestDomain, domain).
-			Str(fieldRequestMethod, method).
-			Str(fieldRequestStatus, metrics.StatusInvalid.String()).
-			Str(fieldSourceIP, origin).
-			Msg("Invalid source IP")
-		w.WriteHeader(http.StatusBadRequest)
-		collector.RecordInvalidRequest(time.Since(start))
+		rejectInvalidRequest(
+			w, collector, start, domain, method, origin,
+			"Invalid source IP",
+		)
 		return
 	}
 
