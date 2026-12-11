@@ -38,7 +38,7 @@ make format             # Run before committing
 
 - **88 char max** line length; linter config in `.golangci.yml`
 - Use `atomic.Pointer[T]` for concurrent reads/writes (see `rules.Engine.config`, `ipinfo.Resolver.db`)
-- YAML via `goccy/go-yaml`; validation tags like `validate:"required,oneof=allow deny"` (see `config/schema.go`)
+- YAML via `goccy/go-yaml`; validation tags such as `validate:"required,policy"` and `validate:"dive,method"` (see `config/schema.go`)
 - Custom types implement `UnmarshalYAML` (e.g., `config.CIDR` wraps `netip.Prefix`)
 - Use `_test` package suffix; table-driven tests with `name`, `config`, `query`, `want` fields
 - Return errors, don't panic; use `#nosec G304` for justified gosec exceptions
