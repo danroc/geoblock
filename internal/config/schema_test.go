@@ -45,3 +45,54 @@ func TestPolicy_String(t *testing.T) {
 		})
 	}
 }
+
+func TestAccessControlRule_HasConditions(t *testing.T) {
+	tests := []struct {
+		name string
+		rule config.AccessControlRule
+		want bool
+	}{
+		{"no conditions", config.AccessControlRule{}, false},
+		{
+			"network",
+			config.AccessControlRule{Networks: []config.CIDR{{}}},
+			true,
+		},
+		{
+			"domain",
+			config.AccessControlRule{Domains: []string{"example.com"}},
+			true,
+		},
+		{
+			"method",
+			config.AccessControlRule{Methods: []string{"GET"}},
+			true,
+		},
+		{
+			"country",
+			config.AccessControlRule{Countries: []string{"FR"}},
+			true,
+		},
+		{
+			"autonomous system",
+			config.AccessControlRule{AutonomousSystems: []uint32{1234}},
+			true,
+		},
+		{
+			"combination",
+			config.AccessControlRule{
+				Domains:   []string{"example.com"},
+				Countries: []string{"FR"},
+			},
+			true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.rule.HasConditions(); got != tt.want {
+				t.Errorf("HasConditions() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

@@ -61,9 +61,7 @@ func ReadConfig(reader io.Reader) (*Configuration, error) {
 // validateRules checks invariants that struct tags cannot express.
 func validateRules(rules []AccessControlRule) error {
 	for i, rule := range rules {
-		if len(rule.Networks) > 0 || len(rule.Domains) > 0 ||
-			len(rule.Methods) > 0 || len(rule.Countries) > 0 ||
-			len(rule.AutonomousSystems) > 0 {
+		if rule.HasConditions() {
 			continue
 		}
 		return fmt.Errorf(

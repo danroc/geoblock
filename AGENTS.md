@@ -73,9 +73,10 @@ make format             # Run before committing
 ### Adding a Rule Condition
 
 1. Add field to `config.AccessControlRule` with validation tag
-2. Update `ruleApplies()` in `internal/rules/engine.go` with `match()` call
-3. Add table-driven tests in `engine_test.go`
-4. Update example config and README
+2. Add the field to `AccessControlRule.HasConditions()` in `internal/config/schema.go`
+3. Update `ruleApplies()` in `internal/rules/engine.go` with `match()` call
+4. Add table-driven tests in `engine_test.go`
+5. Update example config and README
 
 ### Modifying Metrics
 

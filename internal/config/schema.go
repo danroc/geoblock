@@ -25,6 +25,13 @@ type AccessControlRule struct {
 	AutonomousSystems []uint32 `yaml:"autonomous_systems,omitempty" validate:"dive,gt=0"`
 }
 
+// HasConditions reports whether the rule has at least one condition.
+func (r AccessControlRule) HasConditions() bool {
+	return len(r.Networks) > 0 || len(r.Domains) > 0 ||
+		len(r.Methods) > 0 || len(r.Countries) > 0 ||
+		len(r.AutonomousSystems) > 0
+}
+
 // AccessControl represents the access control configuration.
 type AccessControl struct {
 	DefaultPolicy Policy              `yaml:"default_policy" validate:"required,policy"`
