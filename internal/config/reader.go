@@ -25,6 +25,12 @@ func isDomainNameField(field validator.FieldLevel) bool {
 	return ok && domainNameRegex.MatchString(domain)
 }
 
+// isPolicyField checks if the value of the given field is a valid policy.
+func isPolicyField(field validator.FieldLevel) bool {
+	policy, ok := reflect.TypeAssert[Policy](field.Field())
+	return ok && policy.Valid()
+}
+
 // ReadConfig reads the configuration from the given reader and returns it.
 func ReadConfig(reader io.Reader) (*Configuration, error) {
 	data, err := io.ReadAll(reader)
@@ -39,6 +45,7 @@ func ReadConfig(reader io.Reader) (*Configuration, error) {
 
 	validate := validator.New()
 	_ = validate.RegisterValidation("domain", isDomainNameField)
+	_ = validate.RegisterValidation("policy", isPolicyField)
 
 	if err := validate.Struct(config); err != nil {
 		return nil, err

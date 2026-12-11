@@ -17,7 +17,7 @@ func (p Policy) String() string { return string(p) }
 
 // AccessControlRule represents an access control rule.
 type AccessControlRule struct {
-	Policy            Policy   `yaml:"policy"                       validate:"required,oneof=allow deny"`
+	Policy            Policy   `yaml:"policy"                       validate:"required,policy"`
 	Networks          []CIDR   `yaml:"networks,omitempty"`
 	Domains           []string `yaml:"domains,omitempty"            validate:"dive,domain"`
 	Methods           []string `yaml:"methods,omitempty"            validate:"dive,oneof=GET HEAD POST PUT DELETE PATCH"`
@@ -27,7 +27,7 @@ type AccessControlRule struct {
 
 // AccessControl represents the access control configuration.
 type AccessControl struct {
-	DefaultPolicy Policy              `yaml:"default_policy" validate:"required,oneof=allow deny"`
+	DefaultPolicy Policy              `yaml:"default_policy" validate:"required,policy"`
 	Rules         []AccessControlRule `yaml:"rules"          validate:"dive"`
 }
 
