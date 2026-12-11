@@ -10,6 +10,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
+	"github.com/danroc/geoblock/internal/config"
 	"github.com/danroc/geoblock/internal/ipinfo"
 	"github.com/danroc/geoblock/internal/rules"
 	"github.com/danroc/geoblock/internal/version"
@@ -61,13 +62,11 @@ const otherMethod = "other"
 // methodLabel returns the normalized label for an HTTP method. Unknown methods are
 // grouped as "other" so the label set stays bounded.
 func methodLabel(method string) string {
-	switch upper := strings.ToUpper(method); upper {
-	case http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut,
-		http.MethodDelete, http.MethodPatch:
-		return upper
-	default:
+	upper := strings.ToUpper(method)
+	if !config.IsMethod(upper) {
 		return otherMethod
 	}
+	return upper
 }
 
 // PrometheusCollector implements the Collector interface using Prometheus metrics.

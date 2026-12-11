@@ -96,3 +96,29 @@ func TestAccessControlRule_HasConditions(t *testing.T) {
 		})
 	}
 }
+
+func TestIsMethod(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+		want  bool
+	}{
+		{"GET", "GET", true},
+		{"HEAD", "HEAD", true},
+		{"POST", "POST", true},
+		{"PUT", "PUT", true},
+		{"DELETE", "DELETE", true},
+		{"PATCH", "PATCH", true},
+		{"OPTIONS", "OPTIONS", false},
+		{"lowercase get", "get", false},
+		{"empty", "", false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := config.IsMethod(tt.input); got != tt.want {
+				t.Errorf("IsMethod(%q) = %v, want %v", tt.input, got, tt.want)
+			}
+		})
+	}
+}

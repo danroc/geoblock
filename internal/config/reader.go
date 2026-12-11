@@ -31,6 +31,12 @@ func isPolicyField(field validator.FieldLevel) bool {
 	return ok && policy.Valid()
 }
 
+// isMethodField checks if the value of the given field is an accepted HTTP method.
+func isMethodField(field validator.FieldLevel) bool {
+	method, ok := reflect.TypeAssert[string](field.Field())
+	return ok && IsMethod(method)
+}
+
 // ReadConfig reads the configuration from the given reader and returns it.
 func ReadConfig(reader io.Reader) (*Configuration, error) {
 	data, err := io.ReadAll(reader)
@@ -46,6 +52,7 @@ func ReadConfig(reader io.Reader) (*Configuration, error) {
 	validate := validator.New()
 	_ = validate.RegisterValidation("domain", isDomainNameField)
 	_ = validate.RegisterValidation("policy", isPolicyField)
+	_ = validate.RegisterValidation("method", isMethodField)
 
 	if err := validate.Struct(config); err != nil {
 		return nil, err
