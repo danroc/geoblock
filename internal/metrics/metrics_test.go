@@ -179,6 +179,45 @@ func TestRecordRequest_ByMethod(t *testing.T) {
 	assertCounterValue(t, c.requestsByMethod.WithLabelValues("POST"), 1, "POST count")
 }
 
+func TestRecordRequest_RawMethodLabel(t *testing.T) {
+	c := NewCollector()
+
+	for _, method := range []string{"get", "PROPFIND"} {
+		c.RecordRequest(RequestRecord{
+			Status:   StatusAllowed,
+			Country:  "FR",
+			Method:   method,
+			Duration: time.Millisecond,
+			Action:   config.PolicyAllow.String(),
+		})
+	}
+
+	assertCounterValue(
+		t,
+		c.requestsByMethod.WithLabelValues("get"),
+		1,
+		"lowercase get count",
+	)
+	assertCounterValue(
+		t,
+		c.requestsByMethod.WithLabelValues("PROPFIND"),
+		1,
+		"PROPFIND count",
+	)
+	assertCounterValue(
+		t,
+		c.requestsByMethod.WithLabelValues("GET"),
+		0,
+		"normalized GET count",
+	)
+	assertCounterValue(
+		t,
+		c.requestsByMethod.WithLabelValues("other"),
+		0,
+		"other count",
+	)
+}
+
 func TestRecordRequest_RuleMatches(t *testing.T) {
 	c := NewCollector()
 
