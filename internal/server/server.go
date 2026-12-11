@@ -182,7 +182,7 @@ func handleForwardAuth(
 		Method:          method,
 		Duration:        duration,
 		RuleIndex:       result.RuleIndex,
-		Action:          result.Action,
+		Action:          result.Action.String(),
 		IsDefaultPolicy: result.IsDefaultPolicy(),
 	})
 }

@@ -406,12 +406,12 @@ func TestEngine_Authorize(t *testing.T) {
 func TestAuthorizationResult_Allowed(t *testing.T) {
 	tests := []struct {
 		name   string
-		action string
+		action config.Policy
 		want   bool
 	}{
 		{"allow", config.PolicyAllow, true},
 		{"deny", config.PolicyDeny, false},
-		{"unknown", "unknown", false},
+		{"unknown", config.Policy("unknown"), false},
 	}
 
 	for _, tt := range tests {

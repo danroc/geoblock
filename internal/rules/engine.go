@@ -23,9 +23,9 @@ type Engine struct {
 
 // NewEngine creates a new access control engine for the given access control
 // configuration.
-func NewEngine(config *config.AccessControl) *Engine {
+func NewEngine(cfg *config.AccessControl) *Engine {
 	e := &Engine{}
-	e.config.Store(config)
+	e.config.Store(cfg)
 	return e
 }
 
@@ -93,15 +93,16 @@ func ruleApplies(
 
 // UpdateConfig updates the engine's configuration with the given access control
 // configuration.
-func (e *Engine) UpdateConfig(config *config.AccessControl) {
-	e.config.Store(config)
+func (e *Engine) UpdateConfig(cfg *config.AccessControl) {
+	e.config.Store(cfg)
 }
 
 // AuthorizationResult contains the result of an authorization check with metadata.
-// RuleIndex is NoMatchingRuleIndex if the default policy was used.
+// RuleIndex is NoMatchingRuleIndex if the default policy was used and Action is the
+// applied policy.
 type AuthorizationResult struct {
 	RuleIndex int
-	Action    string
+	Action    config.Policy
 }
 
 // Allowed reports whether the result permits access.

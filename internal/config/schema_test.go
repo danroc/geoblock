@@ -1,0 +1,47 @@
+package config_test
+
+import (
+	"testing"
+
+	"github.com/danroc/geoblock/internal/config"
+)
+
+func TestPolicy_Valid(t *testing.T) {
+	tests := []struct {
+		name  string
+		input config.Policy
+		want  bool
+	}{
+		{"allow", config.PolicyAllow, true},
+		{"deny", config.PolicyDeny, true},
+		{"empty", config.Policy(""), false},
+		{"unknown", config.Policy("unknown"), false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.input.Valid(); got != tt.want {
+				t.Errorf("Policy(%q).Valid() = %v, want %v", tt.input, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestPolicy_String(t *testing.T) {
+	tests := []struct {
+		name  string
+		input config.Policy
+		want  string
+	}{
+		{"allow", config.PolicyAllow, "allow"},
+		{"deny", config.PolicyDeny, "deny"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.input.String(); got != tt.want {
+				t.Errorf("Policy(%q).String() = %q, want %q", tt.input, got, tt.want)
+			}
+		})
+	}
+}

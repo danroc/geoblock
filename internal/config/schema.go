@@ -1,14 +1,23 @@
 package config
 
-// Accepted policy values
+// Policy is an access control decision: allow or deny.
+type Policy string
+
+// Accepted policy values.
 const (
-	PolicyAllow = "allow"
-	PolicyDeny  = "deny"
+	PolicyAllow Policy = "allow"
+	PolicyDeny  Policy = "deny"
 )
+
+// Valid reports whether p is a known policy.
+func (p Policy) Valid() bool { return p == PolicyAllow || p == PolicyDeny }
+
+// String returns the policy as a string.
+func (p Policy) String() string { return string(p) }
 
 // AccessControlRule represents an access control rule.
 type AccessControlRule struct {
-	Policy            string   `yaml:"policy"                       validate:"required,oneof=allow deny"`
+	Policy            Policy   `yaml:"policy"                       validate:"required,oneof=allow deny"`
 	Networks          []CIDR   `yaml:"networks,omitempty"`
 	Domains           []string `yaml:"domains,omitempty"            validate:"dive,domain"`
 	Methods           []string `yaml:"methods,omitempty"            validate:"dive,oneof=GET HEAD POST PUT DELETE PATCH"`
@@ -18,7 +27,7 @@ type AccessControlRule struct {
 
 // AccessControl represents the access control configuration.
 type AccessControl struct {
-	DefaultPolicy string              `yaml:"default_policy" validate:"required,oneof=allow deny"`
+	DefaultPolicy Policy              `yaml:"default_policy" validate:"required,oneof=allow deny"`
 	Rules         []AccessControlRule `yaml:"rules"          validate:"dive"`
 }
 
