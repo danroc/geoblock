@@ -92,15 +92,14 @@ configuration file is watched for changes and reloaded when modified.
 ## Configuration
 
 Rules are evaluated in order; the first match wins. If no rule matches, the
-`default_policy` applies. A rule matches when all of its conditions are satisfied. A
-rule must define at least one condition; rules with no conditions are rejected at load
-time (use `default_policy` for a catch-all). Available conditions:
+`default_policy` applies. A rule matches when all of its conditions are satisfied.
+Available conditions:
 
 - `countries`: List of country codes ([ISO 3166-1 alpha-2][country-codes])
 - `domains`: List of domain names (supports `*` wildcard, e.g., `*.example.com`)
 - `methods`: List of HTTP methods (`GET`, `HEAD`, `POST`, `PUT`, `DELETE`, `PATCH`)
 - `networks`: List of IP ranges in CIDR notation
-- `autonomous_systems`: List of ASNs (0 is rejected because it denotes an unknown ASN)
+- `autonomous_systems`: List of ASNs
 
 Example configuration file:
 
