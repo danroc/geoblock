@@ -177,13 +177,12 @@ func handleForwardAuth(
 	}
 
 	collector.RecordRequest(metrics.RequestRecord{
-		Status:          status,
-		Country:         resolved.CountryCode,
-		Method:          method,
-		Duration:        duration,
-		RuleIndex:       result.RuleIndex,
-		Action:          result.Action.String(),
-		IsDefaultPolicy: result.IsDefaultPolicy(),
+		Status:    status,
+		Country:   resolved.CountryCode,
+		Method:    method,
+		Duration:  duration,
+		RuleIndex: result.RuleIndex,
+		Action:    result.Action.String(),
 	})
 }
 

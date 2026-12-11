@@ -11,9 +11,16 @@ import (
 	"github.com/danroc/geoblock/internal/utils/glob"
 )
 
-// NoMatchingRuleIndex is the rule index used when no rule matched and the default
-// policy was applied.
-const NoMatchingRuleIndex = -1
+// RuleIndex identifies the access control rule that decided a request, or the
+// default policy when no rule matched.
+type RuleIndex int
+
+// DefaultPolicyRuleIndex is the rule index used when no rule matched and the
+// default policy was applied.
+const DefaultPolicyRuleIndex RuleIndex = -1
+
+// IsDefault reports whether the default policy decided the request.
+func (i RuleIndex) IsDefault() bool { return i < 0 }
 
 // Engine is the access control engine that checks if a given query is allowed by the
 // rules.
@@ -98,21 +105,16 @@ func (e *Engine) UpdateConfig(cfg *config.AccessControl) {
 }
 
 // AuthorizationResult contains the result of an authorization check with metadata.
-// RuleIndex is NoMatchingRuleIndex if the default policy was used and Action is the
+// RuleIndex is DefaultPolicyRuleIndex if the default policy was used and Action is the
 // applied policy.
 type AuthorizationResult struct {
-	RuleIndex int
+	RuleIndex RuleIndex
 	Action    config.Policy
 }
 
 // Allowed reports whether the result permits access.
 func (r AuthorizationResult) Allowed() bool {
 	return r.Action == config.PolicyAllow
-}
-
-// IsDefaultPolicy reports whether the default policy was applied.
-func (r AuthorizationResult) IsDefaultPolicy() bool {
-	return r.RuleIndex == NoMatchingRuleIndex
 }
 
 // Authorize checks if the given query is allowed by the engine's rules and returns
@@ -123,7 +125,7 @@ func (e *Engine) Authorize(query *Query) AuthorizationResult {
 	for i, rule := range cfg.Rules {
 		if ruleApplies(&rule, query) {
 			return AuthorizationResult{
-				RuleIndex: i,
+				RuleIndex: RuleIndex(i),
 				Action:    rule.Policy,
 			}
 		}
@@ -131,7 +133,7 @@ func (e *Engine) Authorize(query *Query) AuthorizationResult {
 
 	// No rule matched, apply default policy.
 	return AuthorizationResult{
-		RuleIndex: NoMatchingRuleIndex,
+		RuleIndex: DefaultPolicyRuleIndex,
 		Action:    cfg.DefaultPolicy,
 	}
 }

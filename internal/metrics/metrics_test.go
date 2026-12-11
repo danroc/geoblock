@@ -12,6 +12,7 @@ import (
 
 	"github.com/danroc/geoblock/internal/config"
 	"github.com/danroc/geoblock/internal/ipinfo"
+	"github.com/danroc/geoblock/internal/rules"
 )
 
 // Record a request with sensible defaults for tests that don't care about specific
@@ -110,12 +111,12 @@ func TestRecordRequest_DefaultPolicy(t *testing.T) {
 	c := NewCollector()
 
 	c.RecordRequest(RequestRecord{
-		Status:          StatusAllowed,
-		Country:         "FR",
-		Method:          "GET",
-		Duration:        time.Millisecond,
-		Action:          config.PolicyAllow.String(),
-		IsDefaultPolicy: true,
+		Status:    StatusAllowed,
+		Country:   "FR",
+		Method:    "GET",
+		Duration:  time.Millisecond,
+		Action:    config.PolicyAllow.String(),
+		RuleIndex: rules.DefaultPolicyRuleIndex,
 	})
 
 	// Request should be counted

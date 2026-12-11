@@ -10,18 +10,18 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"github.com/danroc/geoblock/internal/ipinfo"
+	"github.com/danroc/geoblock/internal/rules"
 	"github.com/danroc/geoblock/internal/version"
 )
 
 // RequestRecord contains all data needed to record metrics for a single request.
 type RequestRecord struct {
-	Status          string
-	Country         string
-	Method          string
-	Duration        time.Duration
-	RuleIndex       int
-	Action          string
-	IsDefaultPolicy bool
+	Status    string
+	Country   string
+	Method    string
+	Duration  time.Duration
+	RuleIndex rules.RuleIndex
+	Action    string
 }
 
 // RequestCollector collects metrics for HTTP requests.
@@ -221,11 +221,11 @@ func (c *PrometheusCollector) RecordRequest(r RequestRecord) {
 		c.requestsByMethod.WithLabelValues(r.Method).Inc()
 	}
 
-	if r.IsDefaultPolicy {
+	if r.RuleIndex.IsDefault() {
 		c.defaultPolicyMatches.WithLabelValues(r.Action).Inc()
 	} else {
 		c.ruleMatches.WithLabelValues(
-			strconv.Itoa(r.RuleIndex), r.Action,
+			strconv.Itoa(int(r.RuleIndex)), r.Action,
 		).Inc()
 	}
 }
