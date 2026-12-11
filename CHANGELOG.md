@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **BREAKING** Reject rules with no conditions instead of matching every request
+- **BREAKING** Reject ASN 0 in `autonomous_systems`, since it denotes an unknown ASN
+
 ## [0.6.2] - 2026-10-14
 
 ### Changed

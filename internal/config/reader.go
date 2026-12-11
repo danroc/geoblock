@@ -44,5 +44,25 @@ func ReadConfig(reader io.Reader) (*Configuration, error) {
 		return nil, err
 	}
 
+	if err := validateRules(config.AccessControl.Rules); err != nil {
+		return nil, err
+	}
+
 	return &config, nil
+}
+
+// validateRules checks invariants that struct tags cannot express.
+func validateRules(rules []AccessControlRule) error {
+	for i, rule := range rules {
+		if len(rule.Networks) > 0 || len(rule.Domains) > 0 ||
+			len(rule.Methods) > 0 || len(rule.Countries) > 0 ||
+			len(rule.AutonomousSystems) > 0 {
+			continue
+		}
+		return fmt.Errorf(
+			"access_control.rules[%d]: at least one condition is required",
+			i,
+		)
+	}
+	return nil
 }

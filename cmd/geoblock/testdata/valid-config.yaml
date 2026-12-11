@@ -1,4 +1,6 @@
 access_control:
   default_policy: deny
   rules:
-    - policy: allow
+    - domains:
+        - example.com
+      policy: allow

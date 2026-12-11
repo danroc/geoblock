@@ -403,6 +403,25 @@ func TestEngine_Authorize(t *testing.T) {
 	}
 }
 
+func TestEngine_Authorize_EmptyRuleMatchesAll(t *testing.T) {
+	// The config loader rejects rules with no conditions, but the engine keeps
+	// empty-condition = match-all semantics for programmatic callers.
+	e := rules.NewEngine(&config.AccessControl{
+		Rules: []config.AccessControlRule{
+			{Policy: config.PolicyAllow},
+		},
+		DefaultPolicy: config.PolicyDeny,
+	})
+
+	result := e.Authorize(&rules.Query{})
+	if !result.Allowed() {
+		t.Error("Engine.Authorize().Allowed() = false, want true")
+	}
+	if result.RuleIndex != rules.RuleIndex(0) {
+		t.Errorf("Engine.Authorize().RuleIndex = %v, want 0", result.RuleIndex)
+	}
+}
+
 func TestAuthorizationResult_Allowed(t *testing.T) {
 	tests := []struct {
 		name   string
