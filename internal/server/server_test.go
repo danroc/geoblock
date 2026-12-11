@@ -252,7 +252,7 @@ func TestPrometheusMetrics(t *testing.T) {
 
 	// Record a request so that the requests_total metric appears in output
 	collector.RecordRequest(metrics.RequestRecord{
-		Status:  "allowed",
+		Status:  metrics.StatusAllowed,
 		Country: "US",
 		Method:  "GET",
 		Action:  "allow",

@@ -41,19 +41,12 @@ const (
 	fieldSourceOrg     = "source_org"
 )
 
-// Possible request statuses
-const (
-	requestStatusAllowed = "allowed"
-	requestStatusDenied  = "denied"
-	requestStatusInvalid = "invalid"
-)
-
-// statusString returns the status label for an authorization result.
-func statusString(allowed bool) string {
+// statusFor returns the status label for an authorization result.
+func statusFor(allowed bool) metrics.Status {
 	if allowed {
-		return requestStatusAllowed
+		return metrics.StatusAllowed
 	}
-	return requestStatusDenied
+	return metrics.StatusDenied
 }
 
 // localNetworkCIDRs contains the list of local network CIDRs.
@@ -122,7 +115,7 @@ func handleForwardAuth(
 		log.Error().
 			Str(fieldRequestDomain, domain).
 			Str(fieldRequestMethod, method).
-			Str(fieldRequestStatus, requestStatusInvalid).
+			Str(fieldRequestStatus, metrics.StatusInvalid.String()).
 			Str(fieldSourceIP, origin).
 			Msg("Missing required headers")
 		w.WriteHeader(http.StatusBadRequest)
@@ -137,7 +130,7 @@ func handleForwardAuth(
 		log.Error().
 			Str(fieldRequestDomain, domain).
 			Str(fieldRequestMethod, method).
-			Str(fieldRequestStatus, requestStatusInvalid).
+			Str(fieldRequestStatus, metrics.StatusInvalid.String()).
 			Str(fieldSourceIP, origin).
 			Msg("Invalid source IP")
 		w.WriteHeader(http.StatusBadRequest)
@@ -155,13 +148,13 @@ func handleForwardAuth(
 	})
 
 	duration := time.Since(start)
-	status := statusString(result.Allowed())
+	status := statusFor(result.Allowed())
 
 	// Prepare a zerolog event for structured logging
 	event := logEvent(result.Allowed()).
 		Str(fieldRequestDomain, domain).
 		Str(fieldRequestMethod, method).
-		Str(fieldRequestStatus, status).
+		Str(fieldRequestStatus, status.String()).
 		Str(fieldSourceIP, sourceIP.String()).
 		Bool(fieldSourceIsLocal, isLocalIP(sourceIP)).
 		Str(fieldSourceCountry, string(resolved.CountryCode)).

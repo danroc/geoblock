@@ -4,6 +4,7 @@ package metrics
 import (
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -16,7 +17,7 @@ import (
 
 // RequestRecord contains all data needed to record metrics for a single request.
 type RequestRecord struct {
-	Status    string
+	Status    Status
 	Country   string
 	Method    string
 	Duration  time.Duration
@@ -30,12 +31,18 @@ type RequestCollector interface {
 	RecordInvalidRequest(duration time.Duration)
 }
 
+// Status is the outcome label for request metrics.
+type Status string
+
 // Status label values for the requests counter.
 const (
-	StatusAllowed = "allowed"
-	StatusDenied  = "denied"
-	StatusInvalid = "invalid"
+	StatusAllowed Status = "allowed"
+	StatusDenied  Status = "denied"
+	StatusInvalid Status = "invalid"
 )
+
+// String returns the status as a string.
+func (s Status) String() string { return string(s) }
 
 // Result label values for the config reload counter.
 const (
@@ -46,6 +53,21 @@ const (
 // requestDurationBuckets defines the histogram bucket boundaries for request duration.
 var requestDurationBuckets = []float64{
 	0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0,
+}
+
+// otherMethod is the label used for methods outside the known set.
+const otherMethod = "other"
+
+// methodLabel returns the normalized label for an HTTP method. Unknown methods are
+// grouped as "other" so the label set stays bounded.
+func methodLabel(method string) string {
+	switch upper := strings.ToUpper(method); upper {
+	case http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut,
+		http.MethodDelete, http.MethodPatch:
+		return upper
+	default:
+		return otherMethod
+	}
 }
 
 // PrometheusCollector implements the Collector interface using Prometheus metrics.
@@ -211,14 +233,16 @@ func NewCollector() *PrometheusCollector {
 
 // RecordRequest records comprehensive metrics for a request.
 func (c *PrometheusCollector) RecordRequest(r RequestRecord) {
-	c.requestsTotal.WithLabelValues(r.Status).Inc()
-	c.requestDuration.WithLabelValues(r.Status).Observe(r.Duration.Seconds())
+	c.requestsTotal.WithLabelValues(r.Status.String()).Inc()
+	c.requestDuration.WithLabelValues(r.Status.String()).Observe(
+		r.Duration.Seconds(),
+	)
 
 	if r.Country != "" {
 		c.requestsByCountry.WithLabelValues(r.Country).Inc()
 	}
 	if r.Method != "" {
-		c.requestsByMethod.WithLabelValues(r.Method).Inc()
+		c.requestsByMethod.WithLabelValues(methodLabel(r.Method)).Inc()
 	}
 
 	if r.RuleIndex.IsDefault() {
@@ -232,8 +256,10 @@ func (c *PrometheusCollector) RecordRequest(r RequestRecord) {
 
 // RecordInvalidRequest records metrics for an invalid request.
 func (c *PrometheusCollector) RecordInvalidRequest(duration time.Duration) {
-	c.requestsTotal.WithLabelValues(StatusInvalid).Inc()
-	c.requestDuration.WithLabelValues(StatusInvalid).Observe(duration.Seconds())
+	c.requestsTotal.WithLabelValues(StatusInvalid.String()).Inc()
+	c.requestDuration.WithLabelValues(StatusInvalid.String()).Observe(
+		duration.Seconds(),
+	)
 }
 
 // RecordConfigReload records a config reload attempt.

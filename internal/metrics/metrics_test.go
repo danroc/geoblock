@@ -17,7 +17,7 @@ import (
 
 // Record a request with sensible defaults for tests that don't care about specific
 // country, method, duration, or rule values.
-func record(c *PrometheusCollector, status string) {
+func record(c *PrometheusCollector, status Status) {
 	action := config.PolicyAllow.String()
 	if status == StatusDenied {
 		action = config.PolicyDeny.String()
@@ -32,14 +32,14 @@ func record(c *PrometheusCollector, status string) {
 }
 
 // getCounterValue returns the current value of a counter with the given label.
-func getCounterValue(c *PrometheusCollector, status string) float64 {
-	return testutil.ToFloat64(c.requestsTotal.WithLabelValues(status))
+func getCounterValue(c *PrometheusCollector, status Status) float64 {
+	return testutil.ToFloat64(c.requestsTotal.WithLabelValues(status.String()))
 }
 
 func TestRecordRequest(t *testing.T) {
 	tests := []struct {
 		name   string
-		status string
+		status Status
 		action string
 	}{
 		{"allowed", StatusAllowed, config.PolicyAllow.String()},
@@ -101,9 +101,14 @@ func TestRecordRequest_EmptyMethod(t *testing.T) {
 		t.Errorf("Expected allowed count to be 1, got %v", got)
 	}
 
-	// Method counter should not be incremented for empty method
+	// Method counter should not be incremented for empty method, not even as "other"
 	if got := testutil.ToFloat64(c.requestsByMethod.WithLabelValues("")); got != 0 {
 		t.Errorf("Expected empty method count to be 0, got %v", got)
+	}
+	if got := testutil.ToFloat64(
+		c.requestsByMethod.WithLabelValues(otherMethod),
+	); got != 0 {
+		t.Errorf("Expected other method count to be 0, got %v", got)
 	}
 }
 
@@ -179,6 +184,27 @@ func TestRecordRequest_ByMethod(t *testing.T) {
 	assertCounterValue(t, c.requestsByMethod.WithLabelValues("POST"), 1, "POST count")
 }
 
+func TestRecordRequest_MethodLabelCardinality(t *testing.T) {
+	c := NewCollector()
+
+	c.RecordRequest(RequestRecord{
+		Status: StatusAllowed, Country: "FR", Method: "PROPFIND",
+		Duration: time.Millisecond, Action: config.PolicyAllow.String(),
+	})
+	c.RecordRequest(RequestRecord{
+		Status: StatusAllowed, Country: "FR", Method: "get",
+		Duration: time.Millisecond, Action: config.PolicyAllow.String(),
+	})
+
+	assertCounterValue(
+		t,
+		c.requestsByMethod.WithLabelValues("other"),
+		1,
+		"other method count",
+	)
+	assertCounterValue(t, c.requestsByMethod.WithLabelValues("GET"), 1, "GET count")
+}
+
 func TestRecordRequest_RuleMatches(t *testing.T) {
 	c := NewCollector()
 
@@ -250,6 +276,14 @@ func TestRecordInvalidRequest(t *testing.T) {
 	if got := getCounterValue(c, StatusInvalid); got != 1 {
 		t.Errorf("Expected invalid count to be 1, got %v", got)
 	}
+
+	// Invalid requests must not be attributed to a rule or the default policy.
+	if got := testutil.CollectAndCount(c.ruleMatches); got != 0 {
+		t.Errorf("ruleMatches children = %d, want 0", got)
+	}
+	if got := testutil.CollectAndCount(c.defaultPolicyMatches); got != 0 {
+		t.Errorf("defaultPolicyMatches children = %d, want 0", got)
+	}
 }
 
 func TestMultipleRequests(t *testing.T) {
@@ -265,13 +299,13 @@ func TestMultipleRequests(t *testing.T) {
 		c.RecordInvalidRequest(time.Millisecond)
 	}
 
-	if got := getCounterValue(c, "denied"); got != 5 {
+	if got := getCounterValue(c, StatusDenied); got != 5 {
 		t.Errorf("Expected denied count to be 5, got %v", got)
 	}
-	if got := getCounterValue(c, "allowed"); got != 3 {
+	if got := getCounterValue(c, StatusAllowed); got != 3 {
 		t.Errorf("Expected allowed count to be 3, got %v", got)
 	}
-	if got := getCounterValue(c, "invalid"); got != 2 {
+	if got := getCounterValue(c, StatusInvalid); got != 2 {
 		t.Errorf("Expected invalid count to be 2, got %v", got)
 	}
 }
@@ -313,7 +347,7 @@ func TestConcurrentRequests(t *testing.T) {
 	wg.Wait()
 
 	expected := float64(numGoroutines * requestsPerGoroutine)
-	for _, status := range []string{StatusDenied, StatusAllowed, StatusInvalid} {
+	for _, status := range []Status{StatusDenied, StatusAllowed, StatusInvalid} {
 		if got := getCounterValue(c, status); got != expected {
 			t.Errorf("Expected %s count to be %v, got %v", status, expected, got)
 		}
