@@ -4,13 +4,11 @@ package metrics
 import (
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
-	"github.com/danroc/geoblock/internal/config"
 	"github.com/danroc/geoblock/internal/ipinfo"
 	"github.com/danroc/geoblock/internal/rules"
 	"github.com/danroc/geoblock/internal/version"
@@ -54,19 +52,6 @@ const (
 // requestDurationBuckets defines the histogram bucket boundaries for request duration.
 var requestDurationBuckets = []float64{
 	0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0,
-}
-
-// otherMethod is the label used for methods outside the known set.
-const otherMethod = "other"
-
-// methodLabel returns the normalized label for an HTTP method. Unknown methods are
-// grouped as "other" so the label set stays bounded.
-func methodLabel(method string) string {
-	upper := strings.ToUpper(method)
-	if !config.IsMethod(upper) {
-		return otherMethod
-	}
-	return upper
 }
 
 // PrometheusCollector implements the Collector interface using Prometheus metrics.
@@ -244,7 +229,7 @@ func (c *PrometheusCollector) RecordRequest(r RequestRecord) {
 		c.requestsByCountry.WithLabelValues(r.Country).Inc()
 	}
 	if r.Method != "" {
-		c.requestsByMethod.WithLabelValues(methodLabel(r.Method)).Inc()
+		c.requestsByMethod.WithLabelValues(r.Method).Inc()
 	}
 
 	if r.RuleIndex.IsDefault() {

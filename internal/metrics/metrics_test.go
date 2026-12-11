@@ -101,14 +101,9 @@ func TestRecordRequest_EmptyMethod(t *testing.T) {
 		t.Errorf("Expected allowed count to be 1, got %v", got)
 	}
 
-	// Method counter should not be incremented for empty method, not even as "other"
+	// Method counter should not be incremented for empty method
 	if got := testutil.ToFloat64(c.requestsByMethod.WithLabelValues("")); got != 0 {
 		t.Errorf("Expected empty method count to be 0, got %v", got)
-	}
-	if got := testutil.ToFloat64(
-		c.requestsByMethod.WithLabelValues(otherMethod),
-	); got != 0 {
-		t.Errorf("Expected other method count to be 0, got %v", got)
 	}
 }
 
@@ -182,27 +177,6 @@ func TestRecordRequest_ByMethod(t *testing.T) {
 
 	assertCounterValue(t, c.requestsByMethod.WithLabelValues("GET"), 2, "GET count")
 	assertCounterValue(t, c.requestsByMethod.WithLabelValues("POST"), 1, "POST count")
-}
-
-func TestRecordRequest_MethodLabelCardinality(t *testing.T) {
-	c := NewCollector()
-
-	c.RecordRequest(RequestRecord{
-		Status: StatusAllowed, Country: "FR", Method: "PROPFIND",
-		Duration: time.Millisecond, Action: config.PolicyAllow.String(),
-	})
-	c.RecordRequest(RequestRecord{
-		Status: StatusAllowed, Country: "FR", Method: "get",
-		Duration: time.Millisecond, Action: config.PolicyAllow.String(),
-	})
-
-	assertCounterValue(
-		t,
-		c.requestsByMethod.WithLabelValues("other"),
-		1,
-		"other method count",
-	)
-	assertCounterValue(t, c.requestsByMethod.WithLabelValues("GET"), 1, "GET count")
 }
 
 func TestRecordRequest_RuleMatches(t *testing.T) {
