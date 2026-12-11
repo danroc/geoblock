@@ -22,7 +22,7 @@ type AccessControlRule struct {
 	Domains           []string `yaml:"domains,omitempty"            validate:"dive,domain"`
 	Methods           []string `yaml:"methods,omitempty"            validate:"dive,oneof=GET HEAD POST PUT DELETE PATCH"`
 	Countries         []string `yaml:"countries,omitempty"          validate:"dive,iso3166_1_alpha2"`
-	AutonomousSystems []uint32 `yaml:"autonomous_systems,omitempty"`
+	AutonomousSystems []uint32 `yaml:"autonomous_systems,omitempty" validate:"dive,gt=0"`
 }
 
 // AccessControl represents the access control configuration.

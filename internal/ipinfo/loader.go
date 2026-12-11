@@ -103,7 +103,7 @@ func ParseCountryRecord(record []string) (DBRecord, error) {
 		StartIP: startIP,
 		EndIP:   endIP,
 		Resolution: Resolution{
-			CountryCode: record[2],
+			CountryCode: CountryCode(record[2]),
 		},
 	}, nil
 }
@@ -128,7 +128,7 @@ func ParseASNRecord(record []string) (DBRecord, error) {
 		StartIP: startIP,
 		EndIP:   endIP,
 		Resolution: Resolution{
-			ASN:          uint32(asn),
+			ASN:          ASN(asn),
 			Organization: record[3],
 		},
 	}, nil

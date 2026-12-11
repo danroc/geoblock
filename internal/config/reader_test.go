@@ -144,6 +144,15 @@ access_control:
         - INVALID
 `
 
+const invalidASNZero = `
+access_control:
+  default_policy: allow
+  rules:
+    - policy: allow
+      autonomous_systems:
+        - 0
+`
+
 func TestReadConfig_Valid(t *testing.T) {
 	reader := strings.NewReader(validConfig)
 
@@ -231,6 +240,7 @@ func TestReadConfig_ValidationErrors(t *testing.T) {
 		{"missing default policy", missingDefaultPolicy},
 		{"invalid method value", invalidMethodValue},
 		{"invalid country code", invalidCountryCode},
+		{"zero ASN", invalidASNZero},
 	}
 
 	for _, tt := range tests {

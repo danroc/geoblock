@@ -14,11 +14,20 @@ import (
 // ResTree is a type alias for an interval tree that maps IP addresses to resolutions.
 type ResTree = itree.Tree[netip.Addr, Resolution]
 
+// CountryCode is an ISO 3166-1 alpha-2 country code.
+type CountryCode string
+
+// ASN is an Autonomous System Number.
+type ASN uint32
+
+// UnknownASN is the ASN reported for addresses with no ASN information.
+const UnknownASN ASN = 0
+
 // Resolution contains the result of resolving an IP address.
 type Resolution struct {
-	CountryCode  string // ISO 3166-1 alpha-2 country code
-	Organization string // Organization name
-	ASN          uint32 // Autonomous System Number
+	CountryCode  CountryCode // ISO 3166-1 alpha-2 country code
+	Organization string      // Organization name
+	ASN          ASN         // Autonomous System Number, UnknownASN if unknown
 }
 
 // mergeResolutions combines multiple Resolution objects by taking the last non-zero
@@ -33,7 +42,7 @@ func mergeResolutions(resolutions []Resolution) Resolution {
 		if r.Organization != "" {
 			merged.Organization = r.Organization
 		}
-		if r.ASN != 0 {
+		if r.ASN != UnknownASN {
 			merged.ASN = r.ASN
 		}
 	}
@@ -105,15 +114,18 @@ type Resolver struct {
 }
 
 // NewResolver creates a new IP resolver with the given metrics collector
-// and fetcher.
+// and fetcher. The resolver starts with an empty database, so it is safe to use
+// before the first successful [Resolver.Update].
 func NewResolver(
 	collector DBUpdateCollector,
 	fetcher Fetcher,
 ) *Resolver {
-	return &Resolver{
+	r := &Resolver{
 		collector: collector,
 		fetcher:   fetcher,
 	}
+	r.db.Store(itree.NewTree[netip.Addr, Resolution]())
+	return r
 }
 
 // Update updates the databases used by the resolver. The context can be used to cancel
@@ -150,9 +162,11 @@ func (r *Resolver) Update(ctx context.Context) error {
 //
 // It is the caller's responsibility to check if the IP is valid.
 //
-// If the country of the IP is not found, the CountryCode field of the result will be an
-// empty string. If the ASN of the IP is not found, the ASN field of the result will be
-// zero.
+// Before the first successful [Resolver.Update], the resolver uses an empty
+// database, so Resolve returns the zero Resolution instead of panicking. If the
+// country of the IP is not found, the CountryCode field of the result will be an
+// empty string. If the ASN of the IP is not found, the ASN field of the result
+// will be UnknownASN.
 //
 // The Organization field is present for informational purposes only. It is not used by
 // the rules engine.
