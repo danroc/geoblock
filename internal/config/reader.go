@@ -25,21 +25,19 @@ func isDomainNameField(field validator.FieldLevel) bool {
 	return ok && domainNameRegex.MatchString(domain)
 }
 
-// isCIDRField checks if the value of the given field is a valid CIDR.
-func isCIDRField(field validator.FieldLevel) bool {
-	_, ok := reflect.TypeAssert[CIDR](field.Field())
-	return ok
-}
+// ReadConfig reads the configuration from the given reader and returns it.
+func ReadConfig(reader io.Reader) (*Configuration, error) {
+	data, err := io.ReadAll(reader)
+	if err != nil {
+		return nil, fmt.Errorf("read config: %w", err)
+	}
 
-// read reads the configuration from the giver bytes slice.
-func read(data []byte) (*Configuration, error) {
 	var config Configuration
 	if err := yaml.Unmarshal(data, &config); err != nil {
 		return nil, err
 	}
 
 	validate := validator.New()
-	_ = validate.RegisterValidation("cidr", isCIDRField)
 	_ = validate.RegisterValidation("domain", isDomainNameField)
 
 	if err := validate.Struct(config); err != nil {
@@ -47,13 +45,4 @@ func read(data []byte) (*Configuration, error) {
 	}
 
 	return &config, nil
-}
-
-// ReadConfig reads the configuration from the given reader and returns it.
-func ReadConfig(reader io.Reader) (*Configuration, error) {
-	data, err := io.ReadAll(reader)
-	if err != nil {
-		return nil, fmt.Errorf("read config: %w", err)
-	}
-	return read(data)
 }

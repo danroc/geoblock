@@ -16,9 +16,6 @@ const (
 	countryRecordLength = 3
 )
 
-// AS0 represents the default ASN value for unknown addresses.
-const AS0 uint32 = 0
-
 // Sentinel errors for record parsing.
 var (
 	ErrRecordLength = errors.New("invalid record length")

@@ -9,11 +9,11 @@ const (
 // AccessControlRule represents an access control rule.
 type AccessControlRule struct {
 	Policy            string   `yaml:"policy"                       validate:"required,oneof=allow deny"`
-	Networks          []CIDR   `yaml:"networks,omitempty"           validate:"dive,cidr"`
+	Networks          []CIDR   `yaml:"networks,omitempty"`
 	Domains           []string `yaml:"domains,omitempty"            validate:"dive,domain"`
 	Methods           []string `yaml:"methods,omitempty"            validate:"dive,oneof=GET HEAD POST PUT DELETE PATCH"`
 	Countries         []string `yaml:"countries,omitempty"          validate:"dive,iso3166_1_alpha2"`
-	AutonomousSystems []uint32 `yaml:"autonomous_systems,omitempty" validate:"dive,numeric"`
+	AutonomousSystems []uint32 `yaml:"autonomous_systems,omitempty"`
 }
 
 // AccessControl represents the access control configuration.
