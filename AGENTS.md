@@ -38,7 +38,7 @@ make format             # Run before committing
 
 - **88 char max** line length; linter config in `.golangci.yml`
 - Use `atomic.Pointer[T]` for concurrent reads/writes (see `rules.Engine.config`, `ipinfo.Resolver.db`)
-- YAML via `goccy/go-yaml`; validation tags like `validate:"required,oneof=allow deny"` (see `config/schema.go`)
+- YAML via `goccy/go-yaml`; validation tags such as `validate:"required,policy"` and `validate:"dive,method"` (see `config/schema.go`)
 - Custom types implement `UnmarshalYAML` (e.g., `config.CIDR` wraps `netip.Prefix`)
 - Use `_test` package suffix; table-driven tests with `name`, `config`, `query`, `want` fields
 - Return errors, don't panic; use `#nosec G304` for justified gosec exceptions
@@ -46,7 +46,8 @@ make format             # Run before committing
 
 ## Rule Matching
 
-- Empty conditions match all (no `domains` = any domain)
+- Engine treats empty conditions as match-all, but config loading rejects a rule where
+  every condition is empty
 - ALL conditions must match (AND logic)
 - First matching rule wins
 - Case-insensitive for domains, methods, countries
@@ -72,9 +73,10 @@ make format             # Run before committing
 ### Adding a Rule Condition
 
 1. Add field to `config.AccessControlRule` with validation tag
-2. Update `ruleApplies()` in `internal/rules/engine.go` with `match()` call
-3. Add table-driven tests in `engine_test.go`
-4. Update example config and README
+2. Add the field to `AccessControlRule.HasConditions()` in `internal/config/schema.go`
+3. Update `ruleApplies()` in `internal/rules/engine.go` with `match()` call
+4. Add table-driven tests in `engine_test.go`
+5. Update example config and README
 
 ### Modifying Metrics
 

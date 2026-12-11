@@ -3,7 +3,7 @@ package glob_test
 import (
 	"testing"
 
-	"github.com/danroc/geoblock/internal/utils/glob"
+	"github.com/danroc/geoblock/internal/glob"
 )
 
 func TestMatchFold(t *testing.T) {

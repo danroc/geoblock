@@ -31,7 +31,9 @@ access_control:
         - 5678
       policy: allow
 
-    - policy: deny
+    - countries:
+        - DE
+      policy: deny
 `
 
 const invalidLeadingDot = `
@@ -144,6 +146,55 @@ access_control:
         - INVALID
 `
 
+const invalidASNZero = `
+access_control:
+  default_policy: allow
+  rules:
+    - policy: allow
+      autonomous_systems:
+        - 0
+`
+
+const ruleWithoutConditions = `
+access_control:
+  default_policy: allow
+  rules:
+    - policy: allow
+`
+
+const ruleWithEmptyConditions = `
+access_control:
+  default_policy: allow
+  rules:
+    - policy: deny
+      domains: []
+      networks: []
+      methods: []
+      countries: []
+      autonomous_systems: []
+`
+
+const noRules = `
+access_control:
+  default_policy: deny
+  rules: []
+`
+
+const missingRules = `
+access_control:
+  default_policy: deny
+`
+
+const secondRuleWithoutConditions = `
+access_control:
+  default_policy: allow
+  rules:
+    - domains:
+        - example.com
+      policy: allow
+    - policy: deny
+`
+
 func TestReadConfig_Valid(t *testing.T) {
 	reader := strings.NewReader(validConfig)
 
@@ -183,7 +234,7 @@ func TestReadConfig_Valid(t *testing.T) {
 					Networks:          nil,
 					Domains:           nil,
 					Methods:           nil,
-					Countries:         nil,
+					Countries:         []string{"DE"},
 					AutonomousSystems: nil,
 				},
 			},
@@ -231,6 +282,9 @@ func TestReadConfig_ValidationErrors(t *testing.T) {
 		{"missing default policy", missingDefaultPolicy},
 		{"invalid method value", invalidMethodValue},
 		{"invalid country code", invalidCountryCode},
+		{"zero ASN", invalidASNZero},
+		{"rule without conditions", ruleWithoutConditions},
+		{"rule with empty condition lists", ruleWithEmptyConditions},
 	}
 
 	for _, tt := range tests {
@@ -241,6 +295,41 @@ func TestReadConfig_ValidationErrors(t *testing.T) {
 				t.Error("expected validation error but got nil")
 			}
 		})
+	}
+}
+
+func TestReadConfig_NoRules(t *testing.T) {
+	tests := []struct {
+		name string
+		data string
+	}{
+		{"empty rules list", noRules},
+		{"missing rules key", missingRules},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg, err := config.ReadConfig(strings.NewReader(tt.data))
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if len(cfg.AccessControl.Rules) != 0 {
+				t.Errorf(
+					"expected no rules, got %v",
+					cfg.AccessControl.Rules,
+				)
+			}
+		})
+	}
+}
+
+func TestReadConfig_ErrorRuleIndex(t *testing.T) {
+	_, err := config.ReadConfig(strings.NewReader(secondRuleWithoutConditions))
+	if err == nil {
+		t.Fatal("expected validation error but got nil")
+	}
+	if !strings.Contains(err.Error(), "access_control.rules[1]") {
+		t.Errorf("error %q does not name rule index 1", err)
 	}
 }
 

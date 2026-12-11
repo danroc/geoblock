@@ -1,24 +1,53 @@
 package config
 
-// Accepted policy values
+import "net/http"
+
+// Policy is an access control decision: allow or deny.
+type Policy string
+
+// Accepted policy values.
 const (
-	PolicyAllow = "allow"
-	PolicyDeny  = "deny"
+	PolicyAllow Policy = "allow"
+	PolicyDeny  Policy = "deny"
 )
+
+// Valid reports whether p is a known policy.
+func (p Policy) Valid() bool { return p == PolicyAllow || p == PolicyDeny }
+
+// String returns the policy as a string.
+func (p Policy) String() string { return string(p) }
+
+// IsMethod reports whether m is an HTTP method accepted in access control rules.
+func IsMethod(m string) bool {
+	switch m {
+	case http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut,
+		http.MethodDelete, http.MethodPatch:
+		return true
+	default:
+		return false
+	}
+}
 
 // AccessControlRule represents an access control rule.
 type AccessControlRule struct {
-	Policy            string   `yaml:"policy"                       validate:"required,oneof=allow deny"`
-	Networks          []CIDR   `yaml:"networks,omitempty"           validate:"dive,cidr"`
+	Policy            Policy   `yaml:"policy"                       validate:"required,policy"`
+	Networks          []CIDR   `yaml:"networks,omitempty"`
 	Domains           []string `yaml:"domains,omitempty"            validate:"dive,domain"`
-	Methods           []string `yaml:"methods,omitempty"            validate:"dive,oneof=GET HEAD POST PUT DELETE PATCH"`
+	Methods           []string `yaml:"methods,omitempty"            validate:"dive,method"`
 	Countries         []string `yaml:"countries,omitempty"          validate:"dive,iso3166_1_alpha2"`
-	AutonomousSystems []uint32 `yaml:"autonomous_systems,omitempty" validate:"dive,numeric"`
+	AutonomousSystems []uint32 `yaml:"autonomous_systems,omitempty" validate:"dive,gt=0"`
+}
+
+// HasConditions reports whether the rule has at least one condition.
+func (r AccessControlRule) HasConditions() bool {
+	return len(r.Networks) > 0 || len(r.Domains) > 0 ||
+		len(r.Methods) > 0 || len(r.Countries) > 0 ||
+		len(r.AutonomousSystems) > 0
 }
 
 // AccessControl represents the access control configuration.
 type AccessControl struct {
-	DefaultPolicy string              `yaml:"default_policy" validate:"required,oneof=allow deny"`
+	DefaultPolicy Policy              `yaml:"default_policy" validate:"required,policy"`
 	Rules         []AccessControlRule `yaml:"rules"          validate:"dive"`
 }
 

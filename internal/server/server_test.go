@@ -32,6 +32,20 @@ func (nopRequestCollector) RecordRequest(_ metrics.RequestRecord) {}
 
 func (nopRequestCollector) RecordInvalidRequest(_ time.Duration) {}
 
+// recordingRequestCollector records request outcome calls for assertions.
+type recordingRequestCollector struct {
+	requests        int
+	invalidRequests int
+}
+
+func (c *recordingRequestCollector) RecordRequest(metrics.RequestRecord) {
+	c.requests++
+}
+
+func (c *recordingRequestCollector) RecordInvalidRequest(time.Duration) {
+	c.invalidRequests++
+}
+
 // mapFetcher returns CSV records from a URL-keyed map.
 type mapFetcher struct {
 	dbs map[string]string
@@ -161,9 +175,19 @@ func TestHandleForwardAuth(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			req := newTestRequest("GET", "/v1/forward-auth", tt.headers)
 			w := httptest.NewRecorder()
+			collector := &recordingRequestCollector{}
 
-			handleForwardAuth(w, req, resolver, engine, nopRequestCollector{})
+			handleForwardAuth(w, req, resolver, engine, collector)
 			assertStatus(t, w.Code, tt.want)
+			if collector.invalidRequests != 1 {
+				t.Errorf(
+					"invalidRequests = %d, want 1",
+					collector.invalidRequests,
+				)
+			}
+			if collector.requests != 0 {
+				t.Errorf("requests = %d, want 0", collector.requests)
+			}
 		})
 	}
 }
@@ -252,7 +276,7 @@ func TestPrometheusMetrics(t *testing.T) {
 
 	// Record a request so that the requests_total metric appears in output
 	collector.RecordRequest(metrics.RequestRecord{
-		Status:  "allowed",
+		Status:  metrics.StatusAllowed,
 		Country: "US",
 		Method:  "GET",
 		Action:  "allow",

@@ -41,19 +41,12 @@ const (
 	fieldSourceOrg     = "source_org"
 )
 
-// Possible request statuses
-const (
-	requestStatusAllowed = "allowed"
-	requestStatusDenied  = "denied"
-	requestStatusInvalid = "invalid"
-)
-
-// statusString returns the status label for an authorization result.
-func statusString(allowed bool) string {
+// statusFor returns the status label for an authorization result.
+func statusFor(allowed bool) metrics.Status {
 	if allowed {
-		return requestStatusAllowed
+		return metrics.StatusAllowed
 	}
-	return requestStatusDenied
+	return metrics.StatusDenied
 }
 
 // localNetworkCIDRs contains the list of local network CIDRs.
@@ -98,6 +91,23 @@ func logEvent(isAllowed bool) *zerolog.Event {
 	return log.Warn()
 }
 
+// rejectInvalidRequest logs an invalid request, responds with 400, and records it.
+func rejectInvalidRequest(
+	w http.ResponseWriter,
+	collector metrics.RequestCollector,
+	start time.Time,
+	domain, method, origin, reason string,
+) {
+	log.Error().
+		Str(fieldRequestDomain, domain).
+		Str(fieldRequestMethod, method).
+		Str(fieldRequestStatus, metrics.StatusInvalid.String()).
+		Str(fieldSourceIP, origin).
+		Msg(reason)
+	w.WriteHeader(http.StatusBadRequest)
+	collector.RecordInvalidRequest(time.Since(start))
+}
+
 // handleForwardAuth checks if the request is authorized to access the requested
 // resource. It uses the reverse proxy headers to determine the source IP and requested
 // domain.
@@ -119,14 +129,10 @@ func handleForwardAuth(
 	// Block the request if one or more of the required headers are missing. It probably
 	// means that the request didn't come from the reverse proxy.
 	if origin == "" || domain == "" || method == "" {
-		log.Error().
-			Str(fieldRequestDomain, domain).
-			Str(fieldRequestMethod, method).
-			Str(fieldRequestStatus, requestStatusInvalid).
-			Str(fieldSourceIP, origin).
-			Msg("Missing required headers")
-		w.WriteHeader(http.StatusBadRequest)
-		collector.RecordInvalidRequest(time.Since(start))
+		rejectInvalidRequest(
+			w, collector, start, domain, method, origin,
+			"Missing required headers",
+		)
 		return
 	}
 
@@ -134,14 +140,10 @@ func handleForwardAuth(
 	// invalid, we deny the request regardless of the default policy.
 	sourceIP, err := netip.ParseAddr(origin)
 	if err != nil {
-		log.Error().
-			Str(fieldRequestDomain, domain).
-			Str(fieldRequestMethod, method).
-			Str(fieldRequestStatus, requestStatusInvalid).
-			Str(fieldSourceIP, origin).
-			Msg("Invalid source IP")
-		w.WriteHeader(http.StatusBadRequest)
-		collector.RecordInvalidRequest(time.Since(start))
+		rejectInvalidRequest(
+			w, collector, start, domain, method, origin,
+			"Invalid source IP",
+		)
 		return
 	}
 
@@ -150,22 +152,22 @@ func handleForwardAuth(
 		RequestedDomain: domain,
 		RequestedMethod: method,
 		SourceIP:        sourceIP,
-		SourceCountry:   resolved.CountryCode,
-		SourceASN:       resolved.ASN,
+		SourceCountry:   string(resolved.CountryCode),
+		SourceASN:       uint32(resolved.ASN),
 	})
 
 	duration := time.Since(start)
-	status := statusString(result.Allowed())
+	status := statusFor(result.Allowed())
 
 	// Prepare a zerolog event for structured logging
 	event := logEvent(result.Allowed()).
 		Str(fieldRequestDomain, domain).
 		Str(fieldRequestMethod, method).
-		Str(fieldRequestStatus, status).
+		Str(fieldRequestStatus, status.String()).
 		Str(fieldSourceIP, sourceIP.String()).
 		Bool(fieldSourceIsLocal, isLocalIP(sourceIP)).
-		Str(fieldSourceCountry, resolved.CountryCode).
-		Uint32(fieldSourceASN, resolved.ASN).
+		Str(fieldSourceCountry, string(resolved.CountryCode)).
+		Uint32(fieldSourceASN, uint32(resolved.ASN)).
 		Str(fieldSourceOrg, resolved.Organization)
 
 	if result.Allowed() {
@@ -177,13 +179,12 @@ func handleForwardAuth(
 	}
 
 	collector.RecordRequest(metrics.RequestRecord{
-		Status:          status,
-		Country:         resolved.CountryCode,
-		Method:          method,
-		Duration:        duration,
-		RuleIndex:       result.RuleIndex,
-		Action:          result.Action,
-		IsDefaultPolicy: result.IsDefaultPolicy(),
+		Status:    status,
+		Country:   string(resolved.CountryCode),
+		Method:    method,
+		Duration:  duration,
+		RuleIndex: result.RuleIndex,
+		Action:    result.Action.String(),
 	})
 }
 

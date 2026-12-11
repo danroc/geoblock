@@ -66,6 +66,33 @@ func newDummyFetcher() ipinfo.Fetcher {
 	}
 }
 
+func TestDBSource_Labels(t *testing.T) {
+	tests := []struct {
+		name      string
+		source    ipinfo.DBSource
+		database  string
+		ipVersion string
+	}{
+		{"country IPv4", ipinfo.DBCountryIPv4, "country", "4"},
+		{"country IPv6", ipinfo.DBCountryIPv6, "country", "6"},
+		{"ASN IPv4", ipinfo.DBASNIPv4, "asn", "4"},
+		{"ASN IPv6", ipinfo.DBASNIPv6, "asn", "6"},
+		{"unknown", ipinfo.DBSource(255), "unknown", "unknown"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			database, ipVersion := tt.source.Labels()
+			if database != tt.database {
+				t.Errorf("database = %q, want %q", database, tt.database)
+			}
+			if ipVersion != tt.ipVersion {
+				t.Errorf("ipVersion = %q, want %q", ipVersion, tt.ipVersion)
+			}
+		})
+	}
+}
+
 func TestUpdate_Error(t *testing.T) {
 	r := ipinfo.NewResolver(
 		nopDBUpdateCollector{},
@@ -80,16 +107,16 @@ func TestResolve(t *testing.T) {
 	tests := []struct {
 		name    string
 		ip      string
-		country string
+		country ipinfo.CountryCode
 		org     string
-		asn     uint32
+		asn     ipinfo.ASN
 	}{
 		{"IPv4 in US range", "1.0.1.1", "US", "Test1", 1},
 		{"IPv4 in FR range", "1.1.1.1", "FR", "Test2", 2},
-		{"IPv4 not found", "1.2.1.1", "", "", ipinfo.AS0},
+		{"IPv4 not found", "1.2.1.1", "", "", ipinfo.UnknownASN},
 		{"IPv6 in US range", "1:0::", "US", "Test3", 3},
 		{"IPv6 in FR range", "1:2::", "FR", "Test4", 4},
-		{"IPv6 not found", "1:4::", "", "", ipinfo.AS0},
+		{"IPv6 not found", "1:4::", "", "", ipinfo.UnknownASN},
 	}
 
 	r := ipinfo.NewResolver(nopDBUpdateCollector{}, newDummyFetcher())
@@ -110,6 +137,15 @@ func TestResolve(t *testing.T) {
 				t.Errorf("got %q, want %q", result.Organization, tt.org)
 			}
 		})
+	}
+}
+
+func TestResolve_BeforeUpdate(t *testing.T) {
+	r := ipinfo.NewResolver(nopDBUpdateCollector{}, newDummyFetcher())
+
+	got := r.Resolve(netip.MustParseAddr("1.1.1.1"))
+	if got != (ipinfo.Resolution{}) {
+		t.Errorf("Resolve() = %+v, want zero Resolution", got)
 	}
 }
 
