@@ -9,6 +9,7 @@ import (
 
 	"github.com/danroc/geoblock/internal/config"
 	"github.com/danroc/geoblock/internal/glob"
+	"github.com/danroc/geoblock/internal/ipinfo"
 )
 
 // RuleIndex identifies the access control rule that decided a request, or the
@@ -20,7 +21,7 @@ type RuleIndex int
 const DefaultPolicyRuleIndex RuleIndex = -1
 
 // IsDefault reports whether the default policy decided the request.
-func (i RuleIndex) IsDefault() bool { return i < 0 }
+func (i RuleIndex) IsDefault() bool { return i == DefaultPolicyRuleIndex }
 
 // Engine is the access control engine that checks if a given query is allowed by the
 // rules.
@@ -41,8 +42,8 @@ type Query struct {
 	RequestedDomain string
 	RequestedMethod string
 	SourceIP        netip.Addr
-	SourceCountry   string
-	SourceASN       uint32
+	SourceCountry   ipinfo.CountryCode
+	SourceASN       ipinfo.ASN
 }
 
 // match checks if any of the conditions match the given matchFunc. If the conditions
@@ -84,13 +85,13 @@ func ruleApplies(
 	}
 
 	if !match(rule.Countries, func(country string) bool {
-		return strings.EqualFold(country, query.SourceCountry)
+		return strings.EqualFold(country, string(query.SourceCountry))
 	}) {
 		return false
 	}
 
 	if !match(rule.AutonomousSystems, func(asn uint32) bool {
-		return asn == query.SourceASN
+		return asn == uint32(query.SourceASN)
 	}) {
 		return false
 	}

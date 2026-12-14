@@ -451,6 +451,7 @@ func TestRuleIndex_IsDefault(t *testing.T) {
 	}{
 		{"rule 0", 0, false},
 		{"rule 5", 5, false},
+		{"other negative", rules.RuleIndex(-2), false},
 		{"default policy", rules.DefaultPolicyRuleIndex, true},
 	}
 

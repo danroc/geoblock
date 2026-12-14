@@ -4,11 +4,13 @@ package metrics
 import (
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
+	"github.com/danroc/geoblock/internal/config"
 	"github.com/danroc/geoblock/internal/ipinfo"
 	"github.com/danroc/geoblock/internal/rules"
 	"github.com/danroc/geoblock/internal/version"
@@ -17,11 +19,11 @@ import (
 // RequestRecord contains all data needed to record metrics for a single request.
 type RequestRecord struct {
 	Status    Status
-	Country   string
+	Country   ipinfo.CountryCode
 	Method    string
 	Duration  time.Duration
 	RuleIndex rules.RuleIndex
-	Action    string
+	Action    config.Policy
 }
 
 // RequestCollector collects metrics for HTTP requests.
@@ -221,22 +223,36 @@ func (c *PrometheusCollector) recordOutcome(status Status, duration time.Duratio
 	c.requestDuration.WithLabelValues(status.String()).Observe(duration.Seconds())
 }
 
+// otherMethod is the label for methods outside the known set.
+const otherMethod = "other"
+
+// methodLabel returns the normalized label for an HTTP method. Unknown
+// methods are grouped as "other" so a client-supplied method token cannot
+// create unbounded metric series.
+func methodLabel(method string) string {
+	upper := strings.ToUpper(method)
+	if config.IsMethod(upper) {
+		return upper
+	}
+	return otherMethod
+}
+
 // RecordRequest records comprehensive metrics for a request.
 func (c *PrometheusCollector) RecordRequest(r RequestRecord) {
 	c.recordOutcome(r.Status, r.Duration)
 
 	if r.Country != "" {
-		c.requestsByCountry.WithLabelValues(r.Country).Inc()
+		c.requestsByCountry.WithLabelValues(string(r.Country)).Inc()
 	}
 	if r.Method != "" {
-		c.requestsByMethod.WithLabelValues(r.Method).Inc()
+		c.requestsByMethod.WithLabelValues(methodLabel(r.Method)).Inc()
 	}
 
 	if r.RuleIndex.IsDefault() {
-		c.defaultPolicyMatches.WithLabelValues(r.Action).Inc()
+		c.defaultPolicyMatches.WithLabelValues(r.Action.String()).Inc()
 	} else {
 		c.ruleMatches.WithLabelValues(
-			strconv.Itoa(int(r.RuleIndex)), r.Action,
+			strconv.Itoa(int(r.RuleIndex)), r.Action.String(),
 		).Inc()
 	}
 }

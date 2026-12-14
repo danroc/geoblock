@@ -18,9 +18,9 @@ import (
 // Record a request with sensible defaults for tests that don't care about specific
 // country, method, duration, or rule values.
 func record(c *PrometheusCollector, status Status) {
-	action := config.PolicyAllow.String()
+	action := config.PolicyAllow
 	if status == StatusDenied {
-		action = config.PolicyDeny.String()
+		action = config.PolicyDeny
 	}
 	c.RecordRequest(RequestRecord{
 		Status:   status,
@@ -40,10 +40,10 @@ func TestRecordRequest(t *testing.T) {
 	tests := []struct {
 		name   string
 		status Status
-		action string
+		action config.Policy
 	}{
-		{"allowed", StatusAllowed, config.PolicyAllow.String()},
-		{"denied", StatusDenied, config.PolicyDeny.String()},
+		{"allowed", StatusAllowed, config.PolicyAllow},
+		{"denied", StatusDenied, config.PolicyDeny},
 	}
 
 	for _, tt := range tests {
@@ -72,7 +72,7 @@ func TestRecordRequest_EmptyCountry(t *testing.T) {
 		Status:   StatusAllowed,
 		Method:   "GET",
 		Duration: time.Millisecond,
-		Action:   config.PolicyAllow.String(),
+		Action:   config.PolicyAllow,
 	})
 
 	// Request should still be counted
@@ -93,7 +93,7 @@ func TestRecordRequest_EmptyMethod(t *testing.T) {
 		Status:   StatusAllowed,
 		Country:  "FR",
 		Duration: time.Millisecond,
-		Action:   config.PolicyAllow.String(),
+		Action:   config.PolicyAllow,
 	})
 
 	// Request should still be counted
@@ -115,7 +115,7 @@ func TestRecordRequest_DefaultPolicy(t *testing.T) {
 		Country:   "FR",
 		Method:    "GET",
 		Duration:  time.Millisecond,
-		Action:    config.PolicyAllow.String(),
+		Action:    config.PolicyAllow,
 		RuleIndex: rules.DefaultPolicyRuleIndex,
 	})
 
@@ -144,15 +144,15 @@ func TestRecordRequest_ByCountry(t *testing.T) {
 
 	c.RecordRequest(RequestRecord{
 		Status: StatusAllowed, Country: "FR", Method: "GET",
-		Duration: time.Millisecond, Action: config.PolicyAllow.String(),
+		Duration: time.Millisecond, Action: config.PolicyAllow,
 	})
 	c.RecordRequest(RequestRecord{
 		Status: StatusAllowed, Country: "FR", Method: "GET",
-		Duration: time.Millisecond, Action: config.PolicyAllow.String(),
+		Duration: time.Millisecond, Action: config.PolicyAllow,
 	})
 	c.RecordRequest(RequestRecord{
 		Status: StatusAllowed, Country: "BR", Method: "GET",
-		Duration: time.Millisecond, Action: config.PolicyAllow.String(),
+		Duration: time.Millisecond, Action: config.PolicyAllow,
 	})
 
 	assertCounterValue(t, c.requestsByCountry.WithLabelValues("FR"), 2, "FR count")
@@ -164,57 +164,57 @@ func TestRecordRequest_ByMethod(t *testing.T) {
 
 	c.RecordRequest(RequestRecord{
 		Status: StatusAllowed, Country: "FR", Method: "GET",
-		Duration: time.Millisecond, Action: config.PolicyAllow.String(),
+		Duration: time.Millisecond, Action: config.PolicyAllow,
 	})
 	c.RecordRequest(RequestRecord{
 		Status: StatusAllowed, Country: "FR", Method: "POST",
-		Duration: time.Millisecond, Action: config.PolicyAllow.String(),
+		Duration: time.Millisecond, Action: config.PolicyAllow,
 	})
 	c.RecordRequest(RequestRecord{
 		Status: StatusAllowed, Country: "FR", Method: "GET",
-		Duration: time.Millisecond, Action: config.PolicyAllow.String(),
+		Duration: time.Millisecond, Action: config.PolicyAllow,
 	})
 
 	assertCounterValue(t, c.requestsByMethod.WithLabelValues("GET"), 2, "GET count")
 	assertCounterValue(t, c.requestsByMethod.WithLabelValues("POST"), 1, "POST count")
 }
 
-func TestRecordRequest_RawMethodLabel(t *testing.T) {
+func TestRecordRequest_MethodLabel(t *testing.T) {
 	c := NewCollector()
 
-	for _, method := range []string{"get", "PROPFIND"} {
+	for _, method := range []string{"get", "PROPFIND", "FOO123"} {
 		c.RecordRequest(RequestRecord{
 			Status:   StatusAllowed,
 			Country:  "FR",
 			Method:   method,
 			Duration: time.Millisecond,
-			Action:   config.PolicyAllow.String(),
+			Action:   config.PolicyAllow,
 		})
 	}
 
 	assertCounterValue(
 		t,
-		c.requestsByMethod.WithLabelValues("get"),
-		1,
-		"lowercase get count",
-	)
-	assertCounterValue(
-		t,
-		c.requestsByMethod.WithLabelValues("PROPFIND"),
-		1,
-		"PROPFIND count",
-	)
-	assertCounterValue(
-		t,
 		c.requestsByMethod.WithLabelValues("GET"),
-		0,
+		1,
 		"normalized GET count",
 	)
 	assertCounterValue(
 		t,
 		c.requestsByMethod.WithLabelValues("other"),
-		0,
+		2,
 		"other count",
+	)
+	assertCounterValue(
+		t,
+		c.requestsByMethod.WithLabelValues("PROPFIND"),
+		0,
+		"raw PROPFIND count",
+	)
+	assertCounterValue(
+		t,
+		c.requestsByMethod.WithLabelValues("FOO123"),
+		0,
+		"raw FOO123 count",
 	)
 }
 
@@ -223,22 +223,22 @@ func TestRecordRequest_RuleMatches(t *testing.T) {
 
 	c.RecordRequest(RequestRecord{
 		Status: StatusAllowed, Country: "FR", Method: "GET",
-		Duration: time.Millisecond, Action: config.PolicyAllow.String(),
+		Duration: time.Millisecond, Action: config.PolicyAllow,
 	})
 	c.RecordRequest(RequestRecord{
 		Status: StatusDenied, Country: "FR", Method: "GET",
 		Duration: time.Millisecond, RuleIndex: 1,
-		Action: config.PolicyDeny.String(),
+		Action: config.PolicyDeny,
 	})
 	c.RecordRequest(RequestRecord{
 		Status: StatusDenied, Country: "FR", Method: "GET",
 		Duration: time.Millisecond, RuleIndex: 1,
-		Action: config.PolicyDeny.String(),
+		Action: config.PolicyDeny,
 	})
 	c.RecordRequest(RequestRecord{
 		Status: StatusAllowed, Country: "FR", Method: "GET",
 		Duration: time.Millisecond, RuleIndex: 2,
-		Action: config.PolicyAllow.String(),
+		Action: config.PolicyAllow,
 	})
 
 	assertCounterValue(
@@ -266,11 +266,11 @@ func TestRecordRequest_Duration(t *testing.T) {
 
 	c.RecordRequest(RequestRecord{
 		Status: StatusAllowed, Country: "FR", Method: "GET",
-		Duration: 50 * time.Millisecond, Action: config.PolicyAllow.String(),
+		Duration: 50 * time.Millisecond, Action: config.PolicyAllow,
 	})
 	c.RecordRequest(RequestRecord{
 		Status: StatusDenied, Country: "FR", Method: "GET",
-		Duration: 100 * time.Millisecond, Action: config.PolicyDeny.String(),
+		Duration: 100 * time.Millisecond, Action: config.PolicyDeny,
 	})
 
 	// Verify histogram has recorded observations by checking the collector count. Each

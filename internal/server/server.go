@@ -152,8 +152,8 @@ func handleForwardAuth(
 		RequestedDomain: domain,
 		RequestedMethod: method,
 		SourceIP:        sourceIP,
-		SourceCountry:   string(resolved.CountryCode),
-		SourceASN:       uint32(resolved.ASN),
+		SourceCountry:   resolved.CountryCode,
+		SourceASN:       resolved.ASN,
 	})
 
 	duration := time.Since(start)
@@ -180,11 +180,11 @@ func handleForwardAuth(
 
 	collector.RecordRequest(metrics.RequestRecord{
 		Status:    status,
-		Country:   string(resolved.CountryCode),
+		Country:   resolved.CountryCode,
 		Method:    method,
 		Duration:  duration,
 		RuleIndex: result.RuleIndex,
-		Action:    result.Action.String(),
+		Action:    result.Action,
 	})
 }
 

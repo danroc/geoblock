@@ -59,7 +59,8 @@ type DBSource uint8
 
 // Database sources loaded by the resolver.
 const (
-	DBCountryIPv4 DBSource = iota
+	UnknownDBSource DBSource = iota
+	DBCountryIPv4
 	DBCountryIPv6
 	DBASNIPv4
 	DBASNIPv6
