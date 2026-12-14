@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/danroc/geoblock/internal/config"
+	"github.com/danroc/geoblock/internal/ipinfo"
 )
 
 func TestPolicy_Valid(t *testing.T) {
@@ -14,8 +15,8 @@ func TestPolicy_Valid(t *testing.T) {
 	}{
 		{"allow", config.PolicyAllow, true},
 		{"deny", config.PolicyDeny, true},
-		{"empty", config.Policy(""), false},
-		{"unknown", config.Policy("unknown"), false},
+		{"empty", "", false},
+		{"unknown", "unknown", false},
 	}
 
 	for _, tt := range tests {
@@ -65,24 +66,24 @@ func TestAccessControlRule_HasConditions(t *testing.T) {
 		},
 		{
 			"method",
-			config.AccessControlRule{Methods: []string{"GET"}},
+			config.AccessControlRule{Methods: []config.Method{"GET"}},
 			true,
 		},
 		{
 			"country",
-			config.AccessControlRule{Countries: []string{"FR"}},
+			config.AccessControlRule{Countries: []ipinfo.CountryCode{"FR"}},
 			true,
 		},
 		{
 			"autonomous system",
-			config.AccessControlRule{AutonomousSystems: []uint32{1234}},
+			config.AccessControlRule{AutonomousSystems: []ipinfo.ASN{1234}},
 			true,
 		},
 		{
 			"combination",
 			config.AccessControlRule{
 				Domains:   []string{"example.com"},
-				Countries: []string{"FR"},
+				Countries: []ipinfo.CountryCode{"FR"},
 			},
 			true,
 		},
@@ -97,10 +98,10 @@ func TestAccessControlRule_HasConditions(t *testing.T) {
 	}
 }
 
-func TestIsMethod(t *testing.T) {
+func TestMethod_Valid(t *testing.T) {
 	tests := []struct {
 		name  string
-		input string
+		input config.Method
 		want  bool
 	}{
 		{"GET", "GET", true},
@@ -116,8 +117,9 @@ func TestIsMethod(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := config.IsMethod(tt.input); got != tt.want {
-				t.Errorf("IsMethod(%q) = %v, want %v", tt.input, got, tt.want)
+			if got := tt.input.Valid(); got != tt.want {
+				t.Errorf("Method(%q).Valid() = %v, want %v",
+					tt.input, got, tt.want)
 			}
 		})
 	}

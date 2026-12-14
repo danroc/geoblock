@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/danroc/geoblock/internal/config"
+	"github.com/danroc/geoblock/internal/ipinfo"
 )
 
 const validConfig = `
@@ -225,16 +226,16 @@ func TestReadConfig_Valid(t *testing.T) {
 						"example.com",
 						"*.example.com",
 					},
-					Methods:           []string{"GET", "POST"},
-					Countries:         []string{"US", "FR"},
-					AutonomousSystems: []uint32{1234, 5678},
+					Methods:           []config.Method{"GET", "POST"},
+					Countries:         []ipinfo.CountryCode{"US", "FR"},
+					AutonomousSystems: []ipinfo.ASN{1234, 5678},
 				},
 				{
 					Policy:            "deny",
 					Networks:          nil,
 					Domains:           nil,
 					Methods:           nil,
-					Countries:         []string{"DE"},
+					Countries:         []ipinfo.CountryCode{"DE"},
 					AutonomousSystems: nil,
 				},
 			},

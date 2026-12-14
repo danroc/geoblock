@@ -72,8 +72,8 @@ func ruleApplies(
 		return false
 	}
 
-	if !match(rule.Methods, func(method string) bool {
-		return strings.EqualFold(method, query.RequestedMethod)
+	if !match(rule.Methods, func(method config.Method) bool {
+		return strings.EqualFold(method.String(), query.RequestedMethod)
 	}) {
 		return false
 	}
@@ -84,14 +84,14 @@ func ruleApplies(
 		return false
 	}
 
-	if !match(rule.Countries, func(country string) bool {
-		return strings.EqualFold(country, string(query.SourceCountry))
+	if !match(rule.Countries, func(country ipinfo.CountryCode) bool {
+		return strings.EqualFold(string(country), string(query.SourceCountry))
 	}) {
 		return false
 	}
 
-	if !match(rule.AutonomousSystems, func(asn uint32) bool {
-		return asn == uint32(query.SourceASN)
+	if !match(rule.AutonomousSystems, func(asn ipinfo.ASN) bool {
+		return asn == query.SourceASN
 	}) {
 		return false
 	}

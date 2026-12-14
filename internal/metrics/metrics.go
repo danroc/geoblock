@@ -223,16 +223,16 @@ func (c *PrometheusCollector) recordOutcome(status Status, duration time.Duratio
 	c.requestDuration.WithLabelValues(status.String()).Observe(duration.Seconds())
 }
 
-// otherMethod is the label for methods outside the known set.
+// otherMethod is the label for methods outside the accepted set.
 const otherMethod = "other"
 
-// methodLabel returns the normalized label for an HTTP method. Unknown
-// methods are grouped as "other" so a client-supplied method token cannot
-// create unbounded metric series.
+// methodLabel returns the normalized label for an HTTP method. Methods
+// outside the accepted set are grouped as "other" so a client-supplied
+// method token cannot create unbounded metric series.
 func methodLabel(method string) string {
-	upper := strings.ToUpper(method)
-	if config.IsMethod(upper) {
-		return upper
+	m := config.Method(strings.ToUpper(method))
+	if m.Valid() {
+		return m.String()
 	}
 	return otherMethod
 }

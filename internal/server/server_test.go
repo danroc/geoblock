@@ -205,8 +205,8 @@ func TestHandleForwardAuth_WithSpecificRules(t *testing.T) {
 			{
 				Policy:    config.PolicyAllow,
 				Domains:   []string{"allowed.example.com"},
-				Methods:   []string{"GET", "POST"},
-				Countries: []string{"US"},
+				Methods:   []config.Method{"GET", "POST"},
+				Countries: []ipinfo.CountryCode{"US"},
 			},
 		},
 	})

@@ -9,6 +9,7 @@ linters:
     - revive
     - gosec
     - modernize
+    - unconvert
   settings:
     modernize:
       disable:

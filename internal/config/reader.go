@@ -33,8 +33,8 @@ func isPolicyField(field validator.FieldLevel) bool {
 
 // isMethodField checks if the value of the given field is an accepted HTTP method.
 func isMethodField(field validator.FieldLevel) bool {
-	method, ok := reflect.TypeAssert[string](field.Field())
-	return ok && IsMethod(method)
+	method, ok := reflect.TypeAssert[Method](field.Field())
+	return ok && method.Valid()
 }
 
 // ReadConfig reads the configuration from the given reader and returns it.

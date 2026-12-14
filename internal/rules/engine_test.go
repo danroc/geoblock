@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/danroc/geoblock/internal/config"
+	"github.com/danroc/geoblock/internal/ipinfo"
 	"github.com/danroc/geoblock/internal/rules"
 )
 
@@ -138,7 +139,7 @@ func TestEngine_Authorize(t *testing.T) {
 			config: &config.AccessControl{
 				Rules: []config.AccessControlRule{
 					{
-						Methods: []string{"GET", "POST"},
+						Methods: []config.Method{"GET", "POST"},
 						Policy:  config.PolicyAllow,
 					},
 				},
@@ -154,7 +155,7 @@ func TestEngine_Authorize(t *testing.T) {
 			config: &config.AccessControl{
 				Rules: []config.AccessControlRule{
 					{
-						Methods: []string{"GET", "POST"},
+						Methods: []config.Method{"GET", "POST"},
 						Policy:  config.PolicyDeny,
 					},
 				},
@@ -170,7 +171,7 @@ func TestEngine_Authorize(t *testing.T) {
 			config: &config.AccessControl{
 				Rules: []config.AccessControlRule{
 					{
-						Methods: []string{"GET"},
+						Methods: []config.Method{"GET"},
 						Policy:  config.PolicyAllow,
 					},
 				},
@@ -186,7 +187,7 @@ func TestEngine_Authorize(t *testing.T) {
 			config: &config.AccessControl{
 				Rules: []config.AccessControlRule{
 					{
-						Methods: []string{"GET", "POST"},
+						Methods: []config.Method{"GET", "POST"},
 						Policy:  config.PolicyAllow,
 					},
 				},
@@ -240,7 +241,7 @@ func TestEngine_Authorize(t *testing.T) {
 			config: &config.AccessControl{
 				Rules: []config.AccessControlRule{
 					{
-						Countries: []string{"FR", "US"},
+						Countries: []ipinfo.CountryCode{"FR", "US"},
 						Policy:    config.PolicyAllow,
 					},
 				},
@@ -256,7 +257,7 @@ func TestEngine_Authorize(t *testing.T) {
 			config: &config.AccessControl{
 				Rules: []config.AccessControlRule{
 					{
-						Countries: []string{"FR", "US"},
+						Countries: []ipinfo.CountryCode{"FR", "US"},
 						Policy:    config.PolicyDeny,
 					},
 				},
@@ -272,7 +273,7 @@ func TestEngine_Authorize(t *testing.T) {
 			config: &config.AccessControl{
 				Rules: []config.AccessControlRule{
 					{
-						Countries: []string{"FR", "US"},
+						Countries: []ipinfo.CountryCode{"FR", "US"},
 						Policy:    config.PolicyAllow,
 					},
 				},
@@ -288,7 +289,7 @@ func TestEngine_Authorize(t *testing.T) {
 			config: &config.AccessControl{
 				Rules: []config.AccessControlRule{
 					{
-						Countries: []string{"FR", "US"},
+						Countries: []ipinfo.CountryCode{"FR", "US"},
 						Policy:    config.PolicyAllow,
 					},
 				},
@@ -304,7 +305,7 @@ func TestEngine_Authorize(t *testing.T) {
 			config: &config.AccessControl{
 				Rules: []config.AccessControlRule{
 					{
-						AutonomousSystems: []uint32{1111, 2222},
+						AutonomousSystems: []ipinfo.ASN{1111, 2222},
 						Policy:            config.PolicyAllow,
 					},
 				},
@@ -320,7 +321,7 @@ func TestEngine_Authorize(t *testing.T) {
 			config: &config.AccessControl{
 				Rules: []config.AccessControlRule{
 					{
-						AutonomousSystems: []uint32{1111, 2222},
+						AutonomousSystems: []ipinfo.ASN{1111, 2222},
 						Policy:            config.PolicyDeny,
 					},
 				},
@@ -336,7 +337,7 @@ func TestEngine_Authorize(t *testing.T) {
 			config: &config.AccessControl{
 				Rules: []config.AccessControlRule{
 					{
-						AutonomousSystems: []uint32{1111, 2222},
+						AutonomousSystems: []ipinfo.ASN{1111, 2222},
 						Policy:            config.PolicyAllow,
 					},
 				},
@@ -356,8 +357,8 @@ func TestEngine_Authorize(t *testing.T) {
 						Networks: []config.CIDR{
 							{Prefix: netip.MustParsePrefix("10.0.0.0/8")},
 						},
-						Countries:         []string{"FR"},
-						AutonomousSystems: []uint32{1111},
+						Countries:         []ipinfo.CountryCode{"FR"},
+						AutonomousSystems: []ipinfo.ASN{1111},
 						Policy:            config.PolicyAllow,
 					},
 				},
@@ -417,7 +418,7 @@ func TestEngine_Authorize_EmptyRuleMatchesAll(t *testing.T) {
 	if !result.Allowed() {
 		t.Error("Engine.Authorize().Allowed() = false, want true")
 	}
-	if result.RuleIndex != rules.RuleIndex(0) {
+	if result.RuleIndex != 0 {
 		t.Errorf("Engine.Authorize().RuleIndex = %v, want 0", result.RuleIndex)
 	}
 }
@@ -430,7 +431,7 @@ func TestAuthorizationResult_Allowed(t *testing.T) {
 	}{
 		{"allow", config.PolicyAllow, true},
 		{"deny", config.PolicyDeny, false},
-		{"unknown", config.Policy("unknown"), false},
+		{"unknown", "unknown", false},
 	}
 
 	for _, tt := range tests {
@@ -451,7 +452,7 @@ func TestRuleIndex_IsDefault(t *testing.T) {
 	}{
 		{"rule 0", 0, false},
 		{"rule 5", 5, false},
-		{"other negative", rules.RuleIndex(-2), false},
+		{"other negative", -2, false},
 		{"default policy", rules.DefaultPolicyRuleIndex, true},
 	}
 
@@ -489,7 +490,7 @@ func TestEngine_Authorize_RuleIndex(t *testing.T) {
 			query: &rules.Query{
 				RequestedDomain: "other.com",
 			},
-			want: rules.RuleIndex(1),
+			want: 1,
 		},
 		{
 			name: "no rule matches",

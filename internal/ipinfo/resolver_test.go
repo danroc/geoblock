@@ -77,8 +77,8 @@ func TestDBSource_Labels(t *testing.T) {
 		{"country IPv6", ipinfo.DBCountryIPv6, "country", "6"},
 		{"ASN IPv4", ipinfo.DBASNIPv4, "asn", "4"},
 		{"ASN IPv6", ipinfo.DBASNIPv6, "asn", "6"},
-		{"zero value", ipinfo.DBSource(0), "unknown", "unknown"},
-		{"unknown", ipinfo.DBSource(255), "unknown", "unknown"},
+		{"zero value", 0, "unknown", "unknown"},
+		{"unknown", 255, "unknown", "unknown"},
 	}
 
 	for _, tt := range tests {
