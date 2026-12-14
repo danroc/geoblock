@@ -101,9 +101,14 @@ func TestRecordRequest_EmptyMethod(t *testing.T) {
 		t.Errorf("Expected allowed count to be 1, got %v", got)
 	}
 
-	// Method counter should not be incremented for empty method
+	// Method counter should not be incremented for empty method, not even as "other"
 	if got := testutil.ToFloat64(c.requestsByMethod.WithLabelValues("")); got != 0 {
 		t.Errorf("Expected empty method count to be 0, got %v", got)
+	}
+	if got := testutil.ToFloat64(
+		c.requestsByMethod.WithLabelValues(otherMethod),
+	); got != 0 {
+		t.Errorf("Expected other method count to be 0, got %v", got)
 	}
 }
 

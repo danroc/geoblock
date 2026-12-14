@@ -77,7 +77,7 @@ func TestDBSource_Labels(t *testing.T) {
 		{"country IPv6", ipinfo.DBCountryIPv6, "country", "6"},
 		{"ASN IPv4", ipinfo.DBASNIPv4, "asn", "4"},
 		{"ASN IPv6", ipinfo.DBASNIPv6, "asn", "6"},
-		{"zero value", ipinfo.UnknownDBSource, "unknown", "unknown"},
+		{"zero value", ipinfo.DBSource(0), "unknown", "unknown"},
 		{"unknown", ipinfo.DBSource(255), "unknown", "unknown"},
 	}
 
