@@ -97,13 +97,9 @@ rejects rules with no conditions. Use `default_policy` for a catch-all. Availabl
 conditions:
 
 - `countries`: List of country codes ([ISO 3166-1 alpha-2][country-codes])
-
 - `domains`: List of domain names (supports `*` wildcard, e.g., `*.example.com`)
-
 - `methods`: List of HTTP methods (`GET`, `HEAD`, `POST`, `PUT`, `DELETE`, `PATCH`)
-
 - `networks`: List of IP ranges in CIDR notation
-
 - `autonomous_systems`: List of ASNs. The loader rejects `0` because it denotes an
   unknown ASN.
 
