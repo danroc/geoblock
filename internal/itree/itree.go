@@ -39,19 +39,19 @@ func (i Interval[V]) Equal(other Interval[V]) bool {
 	return i.Compare(other) == 0
 }
 
-// Node represents a node in the interval tree.
-type Node[K Comparable[K], V any] struct {
-	left     *Node[K, V]
-	right    *Node[K, V]
+// node represents a node in the interval tree.
+type node[K Comparable[K], V any] struct {
+	left     *node[K, V]
+	right    *node[K, V]
 	interval Interval[K]
 	value    V
 	max      K
 	height   int
 }
 
-// NewNode creates a new node with the given interval.
-func NewNode[K Comparable[K], V any](interval Interval[K], value V) *Node[K, V] {
-	return &Node[K, V]{
+// newNode creates a new node with the given interval.
+func newNode[K Comparable[K], V any](interval Interval[K], value V) *node[K, V] {
+	return &node[K, V]{
 		interval: interval,
 		value:    value,
 		max:      interval.High,
@@ -59,7 +59,7 @@ func NewNode[K Comparable[K], V any](interval Interval[K], value V) *Node[K, V] 
 }
 
 // getHeight returns the height of the node, or -1 if the node is nil.
-func (n *Node[K, V]) getHeight() int {
+func (n *node[K, V]) getHeight() int {
 	if n == nil {
 		return -1
 	}
@@ -68,7 +68,7 @@ func (n *Node[K, V]) getHeight() int {
 
 // maxOf returns the maximum value between the max property of the receiver and a given
 // value.
-func (n *Node[K, V]) maxOf(other K) K {
+func (n *node[K, V]) maxOf(other K) K {
 	if n == nil || other.Compare(n.max) > 0 {
 		return other
 	}
@@ -76,13 +76,13 @@ func (n *Node[K, V]) maxOf(other K) K {
 }
 
 // updateNode updates the max and height properties of the node.
-func (n *Node[K, V]) updateNode() {
+func (n *node[K, V]) updateNode() {
 	n.max = n.left.maxOf(n.right.maxOf(n.interval.High))
 	n.height = 1 + max(n.left.getHeight(), n.right.getHeight())
 }
 
 // rotateLeft rotates the node to the left.
-func (n *Node[K, V]) rotateLeft() *Node[K, V] {
+func (n *node[K, V]) rotateLeft() *node[K, V] {
 	x := n.right
 	n.right = x.left
 	x.left = n
@@ -94,7 +94,7 @@ func (n *Node[K, V]) rotateLeft() *Node[K, V] {
 }
 
 // rotateRight rotates the node to the right.
-func (n *Node[K, V]) rotateRight() *Node[K, V] {
+func (n *node[K, V]) rotateRight() *node[K, V] {
 	x := n.left
 	n.left = x.right
 	x.right = n
@@ -106,12 +106,12 @@ func (n *Node[K, V]) rotateRight() *Node[K, V] {
 }
 
 // balanceFactor returns the balance factor of the node.
-func (n *Node[K, V]) balanceFactor() int {
+func (n *node[K, V]) balanceFactor() int {
 	return n.left.getHeight() - n.right.getHeight()
 }
 
 // balance balances the node using the AVL algorithm.
-func (n *Node[K, V]) balance() *Node[K, V] {
+func (n *node[K, V]) balance() *node[K, V] {
 	n.updateNode()
 	if bf := n.balanceFactor(); bf > 1 {
 		if n.left.balanceFactor() < 0 {
@@ -129,12 +129,12 @@ func (n *Node[K, V]) balance() *Node[K, V] {
 
 // insert inserts an interval and its value into the interval tree.
 func insert[K Comparable[K], V any](
-	node *Node[K, V],
+	node *node[K, V],
 	interval Interval[K],
 	value V,
-) *Node[K, V] {
+) *node[K, V] {
 	if node == nil {
-		return NewNode(interval, value)
+		return newNode(interval, value)
 	}
 
 	if interval.Low.Compare(node.interval.Low) <= 0 {
@@ -147,7 +147,7 @@ func insert[K Comparable[K], V any](
 
 // Tree represents an interval tree.
 type Tree[K Comparable[K], V any] struct {
-	root *Node[K, V]
+	root *node[K, V]
 }
 
 // NewTree creates a new interval tree.
@@ -177,7 +177,7 @@ func (t *Tree[K, V]) Size() int {
 }
 
 // size recursively counts the number of nodes in the subtree.
-func size[K Comparable[K], V any](node *Node[K, V]) int {
+func size[K Comparable[K], V any](node *node[K, V]) int {
 	if node == nil {
 		return 0
 	}
@@ -186,7 +186,7 @@ func size[K Comparable[K], V any](node *Node[K, V]) int {
 
 // traverse is a helper function that performs pre-order traversal of the tree.
 func traverse[K Comparable[K], V any](
-	node *Node[K, V],
+	node *node[K, V],
 	fn func(interval Interval[K], value V),
 ) {
 	if node == nil {
@@ -198,7 +198,7 @@ func traverse[K Comparable[K], V any](
 	traverse(node.right, fn)
 }
 
-func query[K Comparable[K], V any](node *Node[K, V], key K, results []V) []V {
+func query[K Comparable[K], V any](node *node[K, V], key K, results []V) []V {
 	// If the maximum of all intervals from this node and below is less than the key,
 	// there are no intervals to query.
 	if node == nil || node.max.Compare(key) < 0 {

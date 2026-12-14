@@ -16,9 +16,6 @@ const (
 	countryRecordLength = 3
 )
 
-// AS0 represents the default ASN value for unknown addresses.
-const AS0 uint32 = 0
-
 // Sentinel errors for record parsing.
 var (
 	ErrRecordLength = errors.New("invalid record length")
@@ -106,7 +103,7 @@ func ParseCountryRecord(record []string) (DBRecord, error) {
 		StartIP: startIP,
 		EndIP:   endIP,
 		Resolution: Resolution{
-			CountryCode: record[2],
+			CountryCode: CountryCode(record[2]),
 		},
 	}, nil
 }
@@ -131,7 +128,7 @@ func ParseASNRecord(record []string) (DBRecord, error) {
 		StartIP: startIP,
 		EndIP:   endIP,
 		Resolution: Resolution{
-			ASN:          uint32(asn),
+			ASN:          ASN(asn),
 			Organization: record[3],
 		},
 	}, nil

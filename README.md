@@ -91,15 +91,17 @@ configuration file is watched for changes and reloaded when modified.
 
 ## Configuration
 
-Rules are evaluated in order; the first match wins. If no rule matches, the
-`default_policy` applies. A rule matches when all of its conditions are satisfied.
-Available conditions:
+Rules are evaluated in order. The first match wins. If no rule matches, `default_policy`
+applies. A rule matches when all of its conditions are satisfied. The config loader
+rejects rules with no conditions. Use `default_policy` for a catch-all. Available
+conditions:
 
 - `countries`: List of country codes ([ISO 3166-1 alpha-2][country-codes])
 - `domains`: List of domain names (supports `*` wildcard, e.g., `*.example.com`)
 - `methods`: List of HTTP methods (`GET`, `HEAD`, `POST`, `PUT`, `DELETE`, `PATCH`)
 - `networks`: List of IP ranges in CIDR notation
-- `autonomous_systems`: List of ASNs
+- `autonomous_systems`: List of ASNs. The loader rejects `0` because it denotes an
+  unknown ASN.
 
 Example configuration file:
 
