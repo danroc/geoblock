@@ -46,8 +46,7 @@ make format             # Run before committing
 
 ## Rule Matching
 
-- Engine treats empty conditions as match-all, but config loading rejects a rule where
-  every condition is empty
+- Engine treats empty conditions as match-all, but config loading rejects a rule where every condition is empty
 - ALL conditions must match (AND logic)
 - First matching rule wins
 - Case-insensitive for domains, methods, countries
