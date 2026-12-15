@@ -7,11 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-15
+
 ### Changed
 
-- **BREAKING** Reject rules with no conditions instead of matching every request
-- **BREAKING** Reject ASN 0 in `autonomous_systems`, since it denotes an unknown ASN
-- Normalize HTTP method metric labels to uppercase and group methods outside the accepted set as `other`
+- **BREAKING** Reject rules with no conditions instead of matching every request ([#662](https://github.com/danroc/geoblock/pull/662))
+- **BREAKING** Reject ASN 0 in `autonomous_systems`, since it denotes an unknown ASN ([#662](https://github.com/danroc/geoblock/pull/662))
+- Normalize HTTP method metric labels to uppercase and group methods outside the accepted set as `other` ([#662](https://github.com/danroc/geoblock/pull/662))
 
 ## [0.6.2] - 2026-10-14
 
@@ -365,7 +367,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add CIDR unmarshalling and validation
 - Add autonomous systems to configuration
 
-[Unreleased]: https://github.com/danroc/geoblock/compare/v0.6.2...HEAD
+[Unreleased]: https://github.com/danroc/geoblock/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/danroc/geoblock/compare/v0.6.2...v0.7.0
 [0.6.2]: https://github.com/danroc/geoblock/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/danroc/geoblock/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/danroc/geoblock/compare/v0.5.9...v0.6.0
