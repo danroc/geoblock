@@ -40,6 +40,24 @@ func TestRetryWithBackoff(t *testing.T) {
 		}
 	}
 
+	t.Run("returns context error when already canceled", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+
+		fn := &flakyFn{failures: testPolicy.attempts}
+		var calls []retryCall
+		err := retryWithBackoff(ctx, testPolicy, fn.run, collectRetry(&calls))
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("retryWithBackoff() error = %v, want %v", err, context.Canceled)
+		}
+		if fn.calls != 0 {
+			t.Errorf("calls = %d, want 0", fn.calls)
+		}
+		if len(calls) != 0 {
+			t.Errorf("onRetry calls = %d, want 0", len(calls))
+		}
+	})
+
 	t.Run("succeeds on first attempt", func(t *testing.T) {
 		fn := &flakyFn{failures: 0}
 		var calls []retryCall

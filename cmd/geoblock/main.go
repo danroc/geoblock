@@ -138,16 +138,21 @@ func updateDatabases(ctx context.Context, resolver updater, policy retryPolicy) 
 	return retryWithBackoff(ctx, policy, resolver.Update, warnRetry)
 }
 
+// updateAndLog updates the databases and logs the outcome.
+func updateAndLog(ctx context.Context, resolver updater, policy retryPolicy) {
+	if err := updateDatabases(ctx, resolver, policy); err != nil {
+		log.Error().Err(err).Msg("Cannot update databases")
+	} else {
+		log.Info().Msg("Databases updated")
+	}
+}
+
 // autoUpdate updates the databases at regular intervals, retrying transient
 // failures with backoff. The previously loaded databases keep serving while an
 // update is in progress or failing.
 func autoUpdate(ctx context.Context, resolver updater) {
 	runEvery(ctx, autoUpdateInterval, func() {
-		if err := updateDatabases(ctx, resolver, defaultRetryPolicy); err != nil {
-			log.Error().Err(err).Msg("Cannot update databases")
-		} else {
-			log.Info().Msg("Databases updated")
-		}
+		updateAndLog(ctx, resolver, defaultRetryPolicy)
 	})
 }
 

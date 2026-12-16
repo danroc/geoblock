@@ -516,6 +516,26 @@ func TestUpdateDatabases(t *testing.T) {
 	})
 }
 
+func TestUpdateAndLog(t *testing.T) {
+	policy := retryPolicy{attempts: 3, baseDelay: time.Millisecond}
+
+	t.Run("logs success after updating databases", func(t *testing.T) {
+		mock := &mockUpdater{failures: 0}
+		updateAndLog(context.Background(), mock, policy)
+		if mock.calls != 1 {
+			t.Errorf("calls = %d, want 1", mock.calls)
+		}
+	})
+
+	t.Run("logs error after exhausting attempts", func(t *testing.T) {
+		mock := &mockUpdater{failures: policy.attempts}
+		updateAndLog(context.Background(), mock, policy)
+		if mock.calls != policy.attempts {
+			t.Errorf("calls = %d, want %d", mock.calls, policy.attempts)
+		}
+	})
+}
+
 func TestLoadConfig(t *testing.T) {
 	tests := []struct {
 		name    string
