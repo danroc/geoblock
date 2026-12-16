@@ -24,21 +24,16 @@ var defaultRetryPolicy = retryPolicy{
 }
 
 // retryWithBackoff calls fn, retrying with exponential backoff while it returns an
-// error. Before each retry it calls onRetry (if non-nil) with the error and the
-// upcoming delay. It stops on success, when the attempts are exhausted, or when
-// the context is canceled. The last error is returned, or the context error if
-// cancellation came first. An attempts value < 1 is normalized to 1, so a
-// zero-value policy still calls fn once.
+// error. Before each retry it calls onRetry with the error and the upcoming
+// delay. It stops on success, when the attempts are exhausted, or when the
+// context is canceled. The last error is returned, or the context error if
+// cancellation came first.
 func retryWithBackoff(
 	ctx context.Context,
 	policy retryPolicy,
 	fn func(context.Context) error,
 	onRetry func(err error, delay time.Duration),
 ) error {
-	// Normalize a zero-value policy so fn is called at least once.
-	if policy.attempts < 1 {
-		policy.attempts = 1
-	}
 	delay := policy.baseDelay
 
 	var err error
@@ -58,9 +53,7 @@ func retryWithBackoff(
 			break
 		}
 
-		if onRetry != nil {
-			onRetry(err, delay)
-		}
+		onRetry(err, delay)
 
 		timer := time.NewTimer(delay)
 		select {

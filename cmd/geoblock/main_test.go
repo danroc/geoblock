@@ -79,10 +79,18 @@ func (m *mockServer) Shutdown(context.Context) error {
 	return m.shutdownErr
 }
 
-// mockUpdater implements the Updater interface for testing.
-type mockUpdater struct{}
+// mockUpdater implements the updater interface for testing. The zero value
+// succeeds immediately; failures is the number of initial calls that fail.
+type mockUpdater struct {
+	failures int
+	calls    int
+}
 
 func (m *mockUpdater) Update(_ context.Context) error {
+	m.calls++
+	if m.calls <= m.failures {
+		return errTest
+	}
 	return nil
 }
 
@@ -479,6 +487,32 @@ func TestAutoUpdate(t *testing.T) {
 		testContextCancellation(t, func(ctx context.Context) {
 			autoUpdate(ctx, mock)
 		})
+	})
+}
+
+func TestUpdateDatabases(t *testing.T) {
+	policy := retryPolicy{attempts: 3, baseDelay: time.Millisecond}
+
+	t.Run("succeeds after transient failures", func(t *testing.T) {
+		mock := &mockUpdater{failures: policy.attempts - 1}
+		err := updateDatabases(context.Background(), mock, policy)
+		if err != nil {
+			t.Errorf("updateDatabases() unexpected error: %v", err)
+		}
+		if mock.calls != policy.attempts {
+			t.Errorf("calls = %d, want %d", mock.calls, policy.attempts)
+		}
+	})
+
+	t.Run("returns error after exhausting attempts", func(t *testing.T) {
+		mock := &mockUpdater{failures: policy.attempts}
+		err := updateDatabases(context.Background(), mock, policy)
+		if !errors.Is(err, errTest) {
+			t.Errorf("updateDatabases() error = %v, want %v", err, errTest)
+		}
+		if mock.calls != policy.attempts {
+			t.Errorf("calls = %d, want %d", mock.calls, policy.attempts)
+		}
 	})
 }
 
