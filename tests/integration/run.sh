@@ -77,36 +77,28 @@ run_tests_for_proxy() {
     echo ":: Starting ${proxy} stack..."
     if ! compose "${proxy}" up -d; then
         echo ":: Error: ${proxy} stack failed to start"
-        dump_proxy_logs "${proxy}"
-        teardown "${proxy}"
         TESTS_FAILED=$((TESTS_FAILED + 1))
-        return
-    fi
-
-    if ! wait_for_healthy; then
-        dump_proxy_logs "${proxy}"
-        teardown "${proxy}"
+    elif ! wait_for_healthy; then
         TESTS_FAILED=$((TESTS_FAILED + 1))
-        return
+    else
+        assert_status 200 "allowed domain via ${proxy}" \
+            -H "Host: whoami-1.test" "${BASE_URL}"
+
+        assert_status 403 "denied domain via ${proxy}" \
+            -H "Host: whoami-2.test" "${BASE_URL}"
+
+        assert_status 403 "denied method via ${proxy}" \
+            -X POST -H "Host: method-test.test" "${BASE_URL}"
+
+        assert_status 200 "allowed method via ${proxy}" \
+            -H "Host: method-test.test" "${BASE_URL}"
+
+        assert_status 200 "allowed wildcard domain via ${proxy}" \
+            -H "Host: sub.wildcard.test" "${BASE_URL}"
+
+        assert_status 403 "denied by default policy via ${proxy}" \
+            -H "Host: unknown.test" "${BASE_URL}"
     fi
-
-    assert_status 200 "allowed domain via ${proxy}" \
-        -H "Host: whoami-1.test" "${BASE_URL}"
-
-    assert_status 403 "denied domain via ${proxy}" \
-        -H "Host: whoami-2.test" "${BASE_URL}"
-
-    assert_status 403 "denied method via ${proxy}" \
-        -X POST -H "Host: method-test.test" "${BASE_URL}"
-
-    assert_status 200 "allowed method via ${proxy}" \
-        -H "Host: method-test.test" "${BASE_URL}"
-
-    assert_status 200 "allowed wildcard domain via ${proxy}" \
-        -H "Host: sub.wildcard.test" "${BASE_URL}"
-
-    assert_status 403 "denied by default policy via ${proxy}" \
-        -H "Host: unknown.test" "${BASE_URL}"
 
     if [ "$TESTS_FAILED" -gt "$failed_before" ]; then
         dump_proxy_logs "${proxy}"
