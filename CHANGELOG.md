@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Retry database updates with exponential backoff (startup and daily refresh) to survive transient CDN outages
+
 ## [0.7.0] - 2026-12-15
 
 ### Changed

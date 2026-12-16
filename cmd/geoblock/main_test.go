@@ -79,10 +79,27 @@ func (m *mockServer) Shutdown(context.Context) error {
 	return m.shutdownErr
 }
 
-// mockUpdater implements the Updater interface for testing.
-type mockUpdater struct{}
+// errTest is the default error returned by mockUpdater on failure.
+var errTest = errors.New("operation failed")
+
+// mockUpdater implements the updater interface for testing. The zero value
+// succeeds immediately; failures is the number of initial calls that fail.
+// When errs is set, failing call i (1-based) returns errs[i-1] if in bounds,
+// otherwise errTest.
+type mockUpdater struct {
+	failures int
+	errs     []error
+	calls    int
+}
 
 func (m *mockUpdater) Update(_ context.Context) error {
+	m.calls++
+	if m.calls <= m.failures {
+		if m.errs != nil && m.calls-1 < len(m.errs) {
+			return m.errs[m.calls-1]
+		}
+		return errTest
+	}
 	return nil
 }
 
