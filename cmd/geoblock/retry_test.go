@@ -130,10 +130,16 @@ func TestRetryWithBackoff(t *testing.T) {
 		select {
 		case err := <-done:
 			if !errors.Is(err, context.Canceled) {
-				t.Errorf("retryWithBackoff() error = %v, want %v", err, context.Canceled)
+				t.Errorf(
+					"retryWithBackoff() error = %v, want %v",
+					err,
+					context.Canceled,
+				)
 			}
 		case <-time.After(time.Second):
-			t.Fatal("retryWithBackoff() did not return after cancellation during backoff")
+			t.Fatal(
+				"retryWithBackoff() did not return after cancellation during backoff",
+			)
 		}
 
 		if fn.calls != 1 {
@@ -166,6 +172,35 @@ func TestRetryWithBackoff(t *testing.T) {
 		}
 		if len(notifications) != 0 {
 			t.Errorf("onRetry calls = %d, want 0", len(notifications))
+		}
+	})
+
+	t.Run("zero-value policy calls fn once", func(t *testing.T) {
+		fn := &flakyFn{failures: 0}
+		var calls []retryCall
+		err := retryWithBackoff(
+			context.Background(),
+			retryPolicy{},
+			fn.run,
+			collectRetry(&calls),
+		)
+		if err != nil {
+			t.Errorf("retryWithBackoff() unexpected error: %v", err)
+		}
+		if fn.calls != 1 {
+			t.Errorf("calls = %d, want 1", fn.calls)
+		}
+	})
+
+	t.Run("nil onRetry does not panic", func(t *testing.T) {
+		policy := retryPolicy{attempts: 2, baseDelay: time.Millisecond}
+		fn := &flakyFn{failures: policy.attempts}
+		err := retryWithBackoff(context.Background(), policy, fn.run, nil)
+		if !errors.Is(err, errTest) {
+			t.Errorf("retryWithBackoff() error = %v, want %v", err, errTest)
+		}
+		if fn.calls != policy.attempts {
+			t.Errorf("calls = %d, want %d", fn.calls, policy.attempts)
 		}
 	})
 }
