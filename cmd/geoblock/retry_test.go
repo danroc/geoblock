@@ -7,9 +7,6 @@ import (
 	"time"
 )
 
-// errTest is the default error returned by mockUpdater on failure.
-var errTest = errors.New("operation failed")
-
 // retryCall records one onRetry notification.
 type retryCall struct {
 	err   error
@@ -80,28 +77,18 @@ func TestRetryWithBackoff(t *testing.T) {
 				mock.Update,
 				collectRetry(&calls),
 			)
-			if tt.wantErr == nil {
-				if err != nil {
-					t.Errorf("retryWithBackoff() unexpected error: %v", err)
-				}
-			} else {
-				if !errors.Is(err, tt.wantErr) {
+			if !errors.Is(err, tt.wantErr) {
+				t.Errorf("retryWithBackoff() error = %v, want %v", err, tt.wantErr)
+			}
+			for _, notifyErr := range tt.wantNotifyErrs {
+				if errors.Is(err, notifyErr) {
 					t.Errorf(
-						"retryWithBackoff() error = %v, want %v",
+						"retryWithBackoff() error = %v, want only "+
+							"last error %v, not earlier %v",
 						err,
 						tt.wantErr,
+						notifyErr,
 					)
-				}
-				for _, notifyErr := range tt.wantNotifyErrs {
-					if errors.Is(err, notifyErr) {
-						t.Errorf(
-							"retryWithBackoff() error = %v, want only "+
-								"last error %v, not earlier %v",
-							err,
-							tt.wantErr,
-							notifyErr,
-						)
-					}
 				}
 			}
 			if mock.calls != tt.wantCalls {
@@ -161,14 +148,10 @@ func TestRetryWithBackoff(t *testing.T) {
 		policy := retryPolicy{attempts: 3, baseDelay: time.Hour}
 		mock := &mockUpdater{failures: policy.attempts}
 
+		cancelOnRetry := func(error, time.Duration) { cancel() }
 		done := make(chan error, 1)
 		go func() {
-			done <- retryWithBackoff(ctx, policy, mock.Update, func(
-				error,
-				time.Duration,
-			) {
-				cancel()
-			})
+			done <- retryWithBackoff(ctx, policy, mock.Update, cancelOnRetry)
 		}()
 
 		select {

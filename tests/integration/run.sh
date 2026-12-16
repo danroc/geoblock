@@ -36,11 +36,6 @@ teardown() {
     compose "$1" down --volumes --timeout 10 2>/dev/null || true
 }
 
-dump_proxy_logs() {
-    echo ":: Dumping logs for debugging..."
-    compose "$1" logs || true
-}
-
 cleanup_all() {
     for proxy in "${PROXIES[@]}"; do
         teardown "${proxy}"
@@ -101,7 +96,8 @@ run_tests_for_proxy() {
     fi
 
     if [ "$TESTS_FAILED" -gt "$failed_before" ]; then
-        dump_proxy_logs "${proxy}"
+        echo ":: Dumping logs for debugging..."
+        compose "${proxy}" logs || true
     fi
 
     teardown "${proxy}"
