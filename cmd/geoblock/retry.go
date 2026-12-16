@@ -5,43 +5,62 @@ import (
 	"time"
 )
 
-// Retry policy. Variables so tests can speed up the delays.
-var (
+// Default retry policy: 3 attempts with a 2s initial backoff delay.
+const (
 	retryAttempts  = 3
 	retryBaseDelay = 2 * time.Second
-	retryMaxDelay  = 30 * time.Second
 )
+
+// retryPolicy configures retryWithBackoff.
+type retryPolicy struct {
+	attempts  int
+	baseDelay time.Duration
+}
+
+// defaultRetryPolicy is the retry policy used for database updates.
+var defaultRetryPolicy = retryPolicy{
+	attempts:  retryAttempts,
+	baseDelay: retryBaseDelay,
+}
 
 // retryWithBackoff calls fn, retrying with exponential backoff while it returns an
 // error. Before each retry it calls onRetry with the error and the upcoming delay.
-// It stops when fn succeeds, the attempts are exhausted, or the context is canceled.
-// The last error is returned, or the context error if cancellation came first.
+// It stops on success, when the attempts are exhausted, or when the context is
+// canceled. The last error is returned, or the context error if cancellation came
+// first.
 func retryWithBackoff(
 	ctx context.Context,
-	fn func() error,
+	policy retryPolicy,
+	fn func(context.Context) error,
 	onRetry func(err error, delay time.Duration),
 ) error {
-	delay := retryBaseDelay
+	delay := policy.baseDelay
 
 	var err error
-	for attempt := 1; attempt <= retryAttempts; attempt++ {
-		if err = fn(); err == nil {
+	for attempt := 1; attempt <= policy.attempts; attempt++ {
+		if err = fn(ctx); err == nil {
 			return nil
 		}
 
-		if attempt == retryAttempts {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+
+		if attempt == policy.attempts {
 			break
 		}
 
 		onRetry(err, delay)
 
+		timer := time.NewTimer(delay)
 		select {
 		case <-ctx.Done():
+			timer.Stop()
 			return ctx.Err()
-		case <-time.After(delay):
+		case <-timer.C:
 		}
 
-		delay = min(2*delay, retryMaxDelay)
+		delay *= 2
 	}
 
 	return err

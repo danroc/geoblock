@@ -139,7 +139,8 @@ func autoUpdate(ctx context.Context, resolver updater) {
 	runEvery(ctx, autoUpdateInterval, func() {
 		if err := retryWithBackoff(
 			ctx,
-			func() error { return resolver.Update(ctx) },
+			defaultRetryPolicy,
+			resolver.Update,
 			warnRetry,
 		); err != nil {
 			log.Error().Err(err).Msg("Cannot update databases")
@@ -365,7 +366,8 @@ func main() {
 
 	if err := retryWithBackoff(
 		ctx,
-		func() error { return resolver.Update(ctx) },
+		defaultRetryPolicy,
+		resolver.Update,
 		warnRetry,
 	); err != nil {
 		log.Fatal().Err(err).Msg("Cannot initialize database")

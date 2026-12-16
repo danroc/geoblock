@@ -10,7 +10,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Retry database updates with exponential backoff (startup and daily refresh) to survive transient CDN outages
-- Dump container logs when the integration test stack fails to start
 
 ## [0.7.0] - 2026-12-15
 

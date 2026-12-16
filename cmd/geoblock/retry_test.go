@@ -16,20 +16,12 @@ type flakyFn struct {
 	calls    int
 }
 
-func (f *flakyFn) run() error {
+func (f *flakyFn) run(context.Context) error {
 	f.calls++
 	if f.calls <= f.failures {
 		return errTest
 	}
 	return nil
-}
-
-// blockingFn returns a function that blocks until the context is canceled.
-func blockingFn(ctx context.Context) func() error {
-	return func() error {
-		<-ctx.Done()
-		return ctx.Err()
-	}
 }
 
 // retryCall records one onRetry notification.
@@ -39,13 +31,7 @@ type retryCall struct {
 }
 
 func TestRetryWithBackoff(t *testing.T) {
-	// Speed up the backoff delays for testing.
-	originalBase, originalMax := retryBaseDelay, retryMaxDelay
-	retryBaseDelay = time.Millisecond
-	retryMaxDelay = 2 * time.Millisecond
-	t.Cleanup(func() {
-		retryBaseDelay, retryMaxDelay = originalBase, originalMax
-	})
+	testPolicy := retryPolicy{attempts: 3, baseDelay: time.Millisecond}
 
 	// collectRetry returns an onRetry callback that records notifications.
 	collectRetry := func(calls *[]retryCall) func(error, time.Duration) {
@@ -59,6 +45,7 @@ func TestRetryWithBackoff(t *testing.T) {
 		var calls []retryCall
 		err := retryWithBackoff(
 			context.Background(),
+			testPolicy,
 			fn.run,
 			collectRetry(&calls),
 		)
@@ -74,42 +61,44 @@ func TestRetryWithBackoff(t *testing.T) {
 	})
 
 	t.Run("succeeds after transient failures", func(t *testing.T) {
-		fn := &flakyFn{failures: retryAttempts - 1}
+		fn := &flakyFn{failures: testPolicy.attempts - 1}
 		var calls []retryCall
 		err := retryWithBackoff(
 			context.Background(),
+			testPolicy,
 			fn.run,
 			collectRetry(&calls),
 		)
 		if err != nil {
 			t.Errorf("retryWithBackoff() unexpected error: %v", err)
 		}
-		if fn.calls != retryAttempts {
-			t.Errorf("calls = %d, want %d", fn.calls, retryAttempts)
+		if fn.calls != testPolicy.attempts {
+			t.Errorf("calls = %d, want %d", fn.calls, testPolicy.attempts)
 		}
-		if len(calls) != retryAttempts-1 {
-			t.Errorf("onRetry calls = %d, want %d", len(calls), retryAttempts-1)
+		if len(calls) != testPolicy.attempts-1 {
+			t.Errorf("onRetry calls = %d, want %d", len(calls), testPolicy.attempts-1)
 		}
 	})
 
 	t.Run("fails after all attempts and reports the last error", func(t *testing.T) {
-		fn := &flakyFn{failures: retryAttempts}
+		fn := &flakyFn{failures: testPolicy.attempts}
 		var calls []retryCall
 		err := retryWithBackoff(
 			context.Background(),
+			testPolicy,
 			fn.run,
 			collectRetry(&calls),
 		)
 		if !errors.Is(err, errTest) {
 			t.Errorf("retryWithBackoff() error = %v, want %v", err, errTest)
 		}
-		if fn.calls != retryAttempts {
-			t.Errorf("calls = %d, want %d", fn.calls, retryAttempts)
+		if fn.calls != testPolicy.attempts {
+			t.Errorf("calls = %d, want %d", fn.calls, testPolicy.attempts)
 		}
 
 		wantDelays := []time.Duration{
-			retryBaseDelay,
-			min(2*retryBaseDelay, retryMaxDelay),
+			testPolicy.baseDelay,
+			2 * testPolicy.baseDelay,
 		}
 		if len(calls) != len(wantDelays) {
 			t.Fatalf("onRetry calls = %d, want %d", len(calls), len(wantDelays))
@@ -124,15 +113,31 @@ func TestRetryWithBackoff(t *testing.T) {
 		}
 	})
 
-	t.Run("stops when context is canceled", func(t *testing.T) {
-		testContextCancellation(t, func(ctx context.Context) {
-			if err := retryWithBackoff(
-				ctx,
-				blockingFn(ctx),
-				warnRetry,
-			); !errors.Is(err, ctx.Err()) {
-				t.Errorf("retryWithBackoff() error = %v, want %v", err, ctx.Err())
+	t.Run("stops when context is canceled during backoff", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+
+		policy := retryPolicy{attempts: 3, baseDelay: time.Hour}
+		fn := &flakyFn{failures: policy.attempts}
+
+		done := make(chan error, 1)
+		go func() {
+			done <- retryWithBackoff(ctx, policy, fn.run, func(error, time.Duration) {
+				cancel()
+			})
+		}()
+
+		select {
+		case err := <-done:
+			if !errors.Is(err, context.Canceled) {
+				t.Errorf("retryWithBackoff() error = %v, want %v", err, context.Canceled)
 			}
-		})
+		case <-time.After(time.Second):
+			t.Fatal("retryWithBackoff() did not return after cancellation during backoff")
+		}
+
+		if fn.calls != 1 {
+			t.Errorf("calls = %d, want 1", fn.calls)
+		}
 	})
 }

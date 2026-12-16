@@ -36,6 +36,11 @@ teardown() {
     compose "$1" down --volumes --timeout 10 2>/dev/null || true
 }
 
+dump_proxy_logs() {
+    echo ":: Dumping logs for debugging..."
+    compose "$1" logs || true
+}
+
 cleanup_all() {
     for proxy in "${PROXIES[@]}"; do
         teardown "${proxy}"
@@ -72,16 +77,14 @@ run_tests_for_proxy() {
     echo ":: Starting ${proxy} stack..."
     if ! compose "${proxy}" up -d; then
         echo ":: Error: ${proxy} stack failed to start"
-        echo ":: Dumping logs for debugging..."
-        compose "${proxy}" logs || true
+        dump_proxy_logs "${proxy}"
         teardown "${proxy}"
         TESTS_FAILED=$((TESTS_FAILED + 1))
         return
     fi
 
     if ! wait_for_healthy; then
-        echo ":: Dumping logs for debugging..."
-        compose "${proxy}" logs || true
+        dump_proxy_logs "${proxy}"
         teardown "${proxy}"
         TESTS_FAILED=$((TESTS_FAILED + 1))
         return
@@ -106,8 +109,7 @@ run_tests_for_proxy() {
         -H "Host: unknown.test" "${BASE_URL}"
 
     if [ "$TESTS_FAILED" -gt "$failed_before" ]; then
-        echo ":: Dumping logs for debugging..."
-        compose "${proxy}" logs
+        dump_proxy_logs "${proxy}"
     fi
 
     teardown "${proxy}"
