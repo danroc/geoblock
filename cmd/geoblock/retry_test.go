@@ -140,4 +140,32 @@ func TestRetryWithBackoff(t *testing.T) {
 			t.Errorf("calls = %d, want 1", fn.calls)
 		}
 	})
+
+	t.Run("does not retry or notify when fn cancels the context", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+
+		calls := 0
+		fn := func(context.Context) error {
+			calls++
+			cancel()
+			return errTest
+		}
+		var notifications []retryCall
+		err := retryWithBackoff(
+			ctx,
+			testPolicy,
+			fn,
+			collectRetry(&notifications),
+		)
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("retryWithBackoff() error = %v, want %v", err, context.Canceled)
+		}
+		if calls != 1 {
+			t.Errorf("calls = %d, want 1", calls)
+		}
+		if len(notifications) != 0 {
+			t.Errorf("onRetry calls = %d, want 0", len(notifications))
+		}
+	})
 }
