@@ -134,36 +134,20 @@ type updater interface {
 
 // updateDatabases updates the databases, retrying transient failures with
 // backoff.
-func updateDatabases(ctx context.Context, resolver updater, policy retryPolicy) error {
-	return retryWithBackoff(ctx, policy, resolver.Update, warnRetry)
-}
-
-// updateAndLog updates the databases and logs the outcome.
-func updateAndLog(ctx context.Context, resolver updater, policy retryPolicy) {
-	if err := updateDatabases(ctx, resolver, policy); err != nil {
-		log.Error().Err(err).Msg("Cannot update databases")
-	} else {
-		log.Info().Msg("Databases updated")
-	}
+func updateDatabases(ctx context.Context, resolver updater) error {
+	return retryWithBackoff(ctx, defaultRetryPolicy, resolver.Update, warnRetry)
 }
 
 // autoUpdate updates the databases at regular intervals, retrying transient
 // failures with backoff. The previously loaded databases keep serving while an
 // update is in progress or failing.
 func autoUpdate(ctx context.Context, resolver updater) {
-	autoUpdateWithInterval(ctx, resolver, autoUpdateInterval, defaultRetryPolicy)
-}
-
-// autoUpdateWithInterval is autoUpdate with injectable interval and policy for
-// testing.
-func autoUpdateWithInterval(
-	ctx context.Context,
-	resolver updater,
-	interval time.Duration,
-	policy retryPolicy,
-) {
-	runEvery(ctx, interval, func() {
-		updateAndLog(ctx, resolver, policy)
+	runEvery(ctx, autoUpdateInterval, func() {
+		if err := updateDatabases(ctx, resolver); err != nil {
+			log.Error().Err(err).Msg("Cannot update databases")
+		} else {
+			log.Info().Msg("Databases updated")
+		}
 	})
 }
 
@@ -381,7 +365,7 @@ func main() {
 		),
 	)
 
-	if err := updateDatabases(ctx, resolver, defaultRetryPolicy); err != nil {
+	if err := updateDatabases(ctx, resolver); err != nil {
 		log.Fatal().Err(err).Msg("Cannot initialize database")
 	}
 

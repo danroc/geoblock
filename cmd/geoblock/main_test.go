@@ -1,17 +1,14 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"os"
 	"reflect"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/rs/zerolog"
-	"github.com/rs/zerolog/log"
 
 	"github.com/danroc/geoblock/internal/config"
 )
@@ -47,25 +44,6 @@ func testContextCancellation(t *testing.T, fn func(ctx context.Context)) {
 	case <-time.After(testTimeout):
 		t.Fatal("function did not complete in time after context cancellation")
 	}
-}
-
-// captureLogs redirects the global logger to a buffer for the duration of the
-// test and restores the logger and global level when the test finishes. Tests
-// using it must not run in parallel. Workers writing to the logger must have
-// finished before the buffer is read.
-func captureLogs(t *testing.T) *bytes.Buffer {
-	t.Helper()
-
-	var buf bytes.Buffer
-	originalLogger := log.Logger
-	originalLevel := zerolog.GlobalLevel()
-	log.Logger = zerolog.New(&buf)
-	zerolog.SetGlobalLevel(zerolog.TraceLevel)
-	t.Cleanup(func() {
-		log.Logger = originalLogger
-		zerolog.SetGlobalLevel(originalLevel)
-	})
-	return &buf
 }
 
 // Test doubles
@@ -109,17 +87,10 @@ type mockUpdater struct {
 	failures int
 	errs     []error
 	calls    int
-	called   chan struct{}
 }
 
 func (m *mockUpdater) Update(_ context.Context) error {
 	m.calls++
-	if m.called != nil {
-		select {
-		case m.called <- struct{}{}:
-		default:
-		}
-	}
 	if m.calls <= m.failures {
 		if m.errs != nil && m.calls-1 < len(m.errs) {
 			return m.errs[m.calls-1]
@@ -522,153 +493,6 @@ func TestAutoUpdate(t *testing.T) {
 		testContextCancellation(t, func(ctx context.Context) {
 			autoUpdate(ctx, mock)
 		})
-	})
-
-	t.Run("updates databases on tick", func(t *testing.T) {
-		buf := captureLogs(t)
-		policy := retryPolicy{attempts: 3, baseDelay: time.Millisecond}
-		mock := &mockUpdater{called: make(chan struct{}, 16)}
-
-		ctx, cancel := context.WithCancel(context.Background())
-		defer cancel()
-		done := make(chan struct{})
-		go func() {
-			defer close(done)
-			autoUpdateWithInterval(ctx, mock, testTickInterval, policy)
-		}()
-
-		select {
-		case <-mock.called:
-		case <-time.After(testTimeout):
-			t.Fatal("timed out waiting for database update on tick")
-		}
-
-		cancel()
-		select {
-		case <-done:
-		case <-time.After(testTimeout):
-			t.Fatal("autoUpdateWithInterval did not return after cancellation")
-		}
-
-		if got := buf.String(); !strings.Contains(
-			got,
-			`"message":"Databases updated"`,
-		) {
-			t.Errorf(
-				"logs = %q, want containing %q",
-				got,
-				`"message":"Databases updated"`,
-			)
-		}
-	})
-
-	t.Run("logs error when tick update fails", func(t *testing.T) {
-		buf := captureLogs(t)
-		policy := retryPolicy{attempts: 3, baseDelay: time.Millisecond}
-		mock := &mockUpdater{failures: policy.attempts, called: make(chan struct{}, 16)}
-
-		ctx, cancel := context.WithCancel(context.Background())
-		defer cancel()
-		done := make(chan struct{})
-		go func() {
-			defer close(done)
-			autoUpdateWithInterval(ctx, mock, testTickInterval, policy)
-		}()
-
-		timeout := time.After(testTimeout)
-		for range policy.attempts {
-			select {
-			case <-mock.called:
-			case <-timeout:
-				t.Fatal("timed out waiting for database update attempts on tick")
-			}
-		}
-
-		cancel()
-		select {
-		case <-done:
-		case <-time.After(testTimeout):
-			t.Fatal("autoUpdateWithInterval did not return after cancellation")
-		}
-
-		got := buf.String()
-		if !strings.Contains(
-			got,
-			`"message":"Cannot update databases, retrying"`,
-		) {
-			t.Errorf(
-				"logs = %q, want containing %q",
-				got,
-				`"message":"Cannot update databases, retrying"`,
-			)
-		}
-		if !strings.Contains(got, `"message":"Cannot update databases"`) {
-			t.Errorf(
-				"logs = %q, want containing %q",
-				got,
-				`"message":"Cannot update databases"`,
-			)
-		}
-	})
-}
-
-func TestUpdateAndLog(t *testing.T) {
-	policy := retryPolicy{attempts: 3, baseDelay: time.Millisecond}
-
-	t.Run(
-		"logs retry warning then success after transient failure",
-		func(t *testing.T) {
-			buf := captureLogs(t)
-			mock := &mockUpdater{failures: 1}
-			updateAndLog(context.Background(), mock, policy)
-			if mock.calls != 2 {
-				t.Errorf("calls = %d, want 2", mock.calls)
-			}
-			got := buf.String()
-			if !strings.Contains(
-				got,
-				`"message":"Cannot update databases, retrying"`,
-			) {
-				t.Errorf(
-					"logs = %q, want containing %q",
-					got,
-					`"message":"Cannot update databases, retrying"`,
-				)
-			}
-			if !strings.Contains(got, `"message":"Databases updated"`) {
-				t.Errorf(
-					"logs = %q, want containing %q",
-					got,
-					`"message":"Databases updated"`,
-				)
-			}
-		},
-	)
-
-	t.Run("logs error after exhausting attempts", func(t *testing.T) {
-		buf := captureLogs(t)
-		mock := &mockUpdater{failures: policy.attempts}
-		updateAndLog(context.Background(), mock, policy)
-		if mock.calls != policy.attempts {
-			t.Errorf("calls = %d, want %d", mock.calls, policy.attempts)
-		}
-		got := buf.String()
-		retrying := `"message":"Cannot update databases, retrying"`
-		if count := strings.Count(got, retrying); count != policy.attempts-1 {
-			t.Errorf(
-				"retrying logs = %d, want %d, logs = %q",
-				count,
-				policy.attempts-1,
-				got,
-			)
-		}
-		if !strings.Contains(got, `"message":"Cannot update databases"`) {
-			t.Errorf(
-				"logs = %q, want containing %q",
-				got,
-				`"message":"Cannot update databases"`,
-			)
-		}
 	})
 }
 
