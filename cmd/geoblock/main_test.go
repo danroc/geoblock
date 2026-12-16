@@ -84,10 +84,17 @@ func (m *mockServer) Shutdown(context.Context) error {
 type mockUpdater struct {
 	failures int
 	calls    int
+	called   chan struct{}
 }
 
 func (m *mockUpdater) Update(_ context.Context) error {
 	m.calls++
+	if m.called != nil {
+		select {
+		case m.called <- struct{}{}:
+		default:
+		}
+	}
 	if m.calls <= m.failures {
 		return errTest
 	}
@@ -487,6 +494,61 @@ func TestAutoUpdate(t *testing.T) {
 		testContextCancellation(t, func(ctx context.Context) {
 			autoUpdate(ctx, mock)
 		})
+	})
+
+	t.Run("updates databases on tick", func(t *testing.T) {
+		policy := retryPolicy{attempts: 3, baseDelay: time.Millisecond}
+		mock := &mockUpdater{called: make(chan struct{}, 16)}
+
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			autoUpdateWithInterval(ctx, mock, testTickInterval, policy)
+		}()
+
+		select {
+		case <-mock.called:
+		case <-time.After(testTimeout):
+			t.Fatal("timed out waiting for database update on tick")
+		}
+
+		cancel()
+		select {
+		case <-done:
+		case <-time.After(testTimeout):
+			t.Fatal("autoUpdateWithInterval did not return after cancellation")
+		}
+	})
+
+	t.Run("logs error when tick update fails", func(t *testing.T) {
+		policy := retryPolicy{attempts: 3, baseDelay: time.Millisecond}
+		mock := &mockUpdater{failures: policy.attempts, called: make(chan struct{}, 16)}
+
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			autoUpdateWithInterval(ctx, mock, testTickInterval, policy)
+		}()
+
+		timeout := time.After(testTimeout)
+		for range policy.attempts {
+			select {
+			case <-mock.called:
+			case <-timeout:
+				t.Fatal("timed out waiting for database update attempts on tick")
+			}
+		}
+
+		cancel()
+		select {
+		case <-done:
+		case <-time.After(testTimeout):
+			t.Fatal("autoUpdateWithInterval did not return after cancellation")
+		}
 	})
 }
 

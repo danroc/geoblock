@@ -151,8 +151,19 @@ func updateAndLog(ctx context.Context, resolver updater, policy retryPolicy) {
 // failures with backoff. The previously loaded databases keep serving while an
 // update is in progress or failing.
 func autoUpdate(ctx context.Context, resolver updater) {
-	runEvery(ctx, autoUpdateInterval, func() {
-		updateAndLog(ctx, resolver, defaultRetryPolicy)
+	autoUpdateWithInterval(ctx, resolver, autoUpdateInterval, defaultRetryPolicy)
+}
+
+// autoUpdateWithInterval is autoUpdate with injectable interval and policy for
+// testing.
+func autoUpdateWithInterval(
+	ctx context.Context,
+	resolver updater,
+	interval time.Duration,
+	policy retryPolicy,
+) {
+	runEvery(ctx, interval, func() {
+		updateAndLog(ctx, resolver, policy)
 	})
 }
 
